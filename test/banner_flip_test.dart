@@ -11,7 +11,7 @@ void main() {
 
     Product? picked;
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: HangingBanner(onPick: (p) => picked = p)),
+      home: Scaffold(body: HangingBanner(onPick: (p, _) => picked = p)),
     ));
     await tester.pump(const Duration(milliseconds: 100));
 

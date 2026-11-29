@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../data/bag.dart';
 import '../data/products.dart';
+import '../data/shops.dart';
 import '../theme.dart';
+import '../widgets/call.dart';
 import '../widgets/common.dart';
 import '../widgets/dress.dart';
 
@@ -46,11 +48,9 @@ class BagDrawer extends StatelessWidget {
               Expanded(
                 child: bag.lines.isEmpty
                     ? _Empty(onClose: () => Navigator.of(context).pop())
-                    : ListView.separated(
+                    : ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                        itemCount: bag.lines.length,
-                        separatorBuilder: (_, _) => Container(height: 1, color: kHair),
-                        itemBuilder: (_, i) => _Line(line: bag.lines[i]),
+                        children: _groups(context),
                       ),
               ),
               if (bag.lines.isNotEmpty)
@@ -71,17 +71,11 @@ class BagDrawer extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('INCLUSIVE OF ALL TAXES', style: mono(size: 11, color: kMute, spacing: 0.1)),
+                      Text('PRICES INCLUDE ALL TAXES', style: mono(size: 11, color: kMute, spacing: 0.1)),
                       const SizedBox(height: 16),
-                      VButton(
-                        label: 'Checkout',
-                        onTap: () {
-                          final messenger = ScaffoldMessenger.of(context);
-                          Navigator.of(context).pop();
-                          messenger
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(const SnackBar(content: Text('CHECKOUT IS A DEMO — NOTHING WAS CHARGED')));
-                        },
+                      Text(
+                        'NOTHING IS CHARGED HERE. CALL EACH SHOP TO HOLD YOUR DRESSES, THEN PAY AT THE SHOP.',
+                        style: mono(size: 11, spacing: 0.08),
                       ),
                     ],
                   ),
@@ -92,6 +86,47 @@ class BagDrawer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The bag, one block per shop: its dresses, and a button to call it and hold them.
+List<Widget> _groups(BuildContext context) {
+  final shops = <Shop>[];
+  for (final l in bag.lines) {
+    if (!shops.any((s) => s.id == l.product.shop.id)) shops.add(l.product.shop);
+  }
+  return [
+    for (final shop in shops) ...[
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(border: Border.all(color: kBlack), color: kSoft),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('FROM ${shop.name}'.toUpperCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 4),
+              Text('${shop.phone} · $kShopHours'.toUpperCase(), style: mono(size: 11, color: kMute, spacing: 0.06)),
+              const SizedBox(height: 10),
+              Text(
+                'TELL THEM: ${[
+                  for (final l in bag.lines.where((l) => l.product.shop.id == shop.id)) '${l.product.styleNo} ${l.product.name} (${l.size})${l.qty > 1 ? ' x${l.qty}' : ''}',
+                ].join(', ')}'
+                    .toUpperCase(),
+                style: mono(size: 11, spacing: 0.06),
+              ),
+              const SizedBox(height: 12),
+              VButton(label: 'Call to hold', onTap: () => callShop(context, shop)),
+            ],
+          ),
+        ),
+      ),
+      for (final l in bag.lines.where((l) => l.product.shop.id == shop.id)) ...[
+        _Line(line: l),
+        Container(height: 1, color: kHair),
+      ],
+    ],
+  ];
 }
 
 class _Empty extends StatelessWidget {

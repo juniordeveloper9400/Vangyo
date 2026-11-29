@@ -21,7 +21,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scroll = ScrollController();
   final GlobalKey<ScaffoldState> _scaffold = GlobalKey();
-  final GlobalKey _shopKey = GlobalKey();
+  final GlobalKey _resultsKey = GlobalKey();
   final GlobalKey _aboutKey = GlobalKey();
   final GlobalKey _shopsKey = GlobalKey();
   Tone? _filter;
@@ -35,7 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openBag() => _scaffold.currentState?.openEndDrawer();
 
-  void _pick(Product p) => showProductSheet(context, p, onViewBag: _openBag);
+  void _pick(Product p, [Offset? origin]) => showProductSheet(context, p, origin: origin, onViewBag: _openBag);
 
   void _goTo(GlobalKey key) {
     final ctx = key.currentContext;
@@ -59,6 +59,11 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((p) => (_filter == null || p.tone == _filter) && (_shopFilter == null || p.shop.id == _shopFilter!.id))
         .toList();
 
+    // Two dresses to a row, in a column that does not stretch on wide screens.
+    final gridPad = ((width - 1000) / 2).clamp(gut, double.infinity);
+    final cardW = (width - 2 * gridPad) / 2;
+    final aspect = cardW < 260 ? 0.56 : (cardW < 400 ? 0.7 : 0.78);
+
     return Scaffold(
       key: _scaffold,
       endDrawer: const BagDrawer(),
@@ -68,41 +73,46 @@ class _HomeScreenState extends State<HomeScreen> {
           _header(context, gut, width),
           SliverToBoxAdapter(child: _hero(context, gut, width)),
           const SliverToBoxAdapter(child: _Ticker()),
-          SliverToBoxAdapter(child: _shopHeader(gut, width)),
+          SliverToBoxAdapter(child: _shopPicker(gut, width, products.length)),
           SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: gut),
-            sliver: SliverLayoutBuilder(builder: (context, constraints) {
-              final cols = (constraints.crossAxisExtent / 290).floor().clamp(1, 5);
-              return SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  childAspectRatio: cols == 1 ? 0.8 : 0.72,
+            padding: EdgeInsets.fromLTRB(gridPad, 0, gridPad, 0),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: aspect,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                childCount: products.length,
+                (context, i) => ProductCard(
+                  key: ValueKey('${products[i].id}-${_shopFilter?.id}'),
+                  product: products[i],
+                  index: i,
+                  cols: 2,
+                  number: kProducts.indexOf(products[i]) + 1,
+                  onTap: () => _pick(products[i]),
                 ),
-                delegate: SliverChildBuilderDelegate(
-                  childCount: products.length,
-                  (context, i) => ProductCard(
-                    key: ValueKey('${products[i].id}-$cols'),
-                    product: products[i],
-                    index: i,
-                    cols: cols,
-                    number: kProducts.indexOf(products[i]) + 1,
-                    onTap: () => _pick(products[i]),
-                  ),
-                ),
-              );
-            }),
+              ),
+            ),
           ),
           if (products.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: gut, vertical: 40),
-                child: Text(
-                  '${_shopFilter?.name ?? 'This shop'} has no dresses on the rail yet - check back soon.'.toUpperCase(),
-                  style: mono(color: kMute),
+                padding: EdgeInsets.symmetric(horizontal: gridPad, vertical: 8),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(28),
+                  decoration: BoxDecoration(border: Border.all(color: kBlack)),
+                  child: Text(
+                    (_shopFilter == null
+                            ? 'No dresses match this colour.'
+                            : '${_shopFilter!.name} has no dresses on the rail yet - check back soon.')
+                        .toUpperCase(),
+                    style: mono(color: kMute),
+                  ),
                 ),
               ),
             ),
-          SliverToBoxAdapter(child: _shops(gut, width)),
+          const SliverToBoxAdapter(child: SizedBox(height: 56)),
           SliverToBoxAdapter(child: _about(gut, width)),
           SliverToBoxAdapter(child: _footer(gut)),
         ],
@@ -139,8 +149,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const Spacer(),
           if (width >= 640) ...[
-            _NavLink('Shop', () => _goTo(_shopKey)),
-            const SizedBox(width: 32),
             _NavLink('Shops', () => _goTo(_shopsKey)),
             const SizedBox(width: 32),
             _NavLink('About', () => _goTo(_aboutKey)),
@@ -211,6 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text('THE HANGING COLLECTION — WOMEN — VOL. 01', style: mono(color: kBlack)),
                             const SizedBox(height: 14),
+                            _Tag(kTagline, onTap: () => _goTo(_shopsKey)),
+                            const SizedBox(height: 18),
                             Semantics(
                               header: true,
                               child: Text('PICK IT\nOFF THE RAIL.', style: display(h1, color: kBlack)),
@@ -250,52 +260,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ───────── Shop ─────────
+  // ───────── Shops → their dresses ─────────
 
-  Widget _shopHeader(double gut, double width) {
-    final size = (width * 0.08).clamp(44.0, 112.0);
-    return Padding(
-      key: _shopKey,
-      padding: EdgeInsets.fromLTRB(gut, (width * 0.09).clamp(56.0, 120.0), gut, (width * 0.04).clamp(24.0, 44.0)),
-      child: Reveal(
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          runSpacing: 20,
-          spacing: 20,
-          children: [
-            Semantics(header: true, child: Text('THE RAIL', style: display(size, spacing: -0.04, height: 0.9))),
-            Wrap(
-              spacing: 8,
-              children: [
-                _Chip('All', _filter == null, () => setState(() => _filter = null)),
-                _Chip('White', _filter == Tone.white, () => setState(() => _filter = Tone.white)),
-                _Chip('Black', _filter == Tone.black, () => setState(() => _filter = Tone.black)),
-                _Chip('Colour', _filter == Tone.colour, () => setState(() => _filter = Tone.colour)),
-                if (_shopFilter != null) _Chip('${_shopFilter!.name} ✕', true, () => setState(() => _shopFilter = null)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ───────── Shops ─────────
-
-  void _filterByShop(Shop shop) {
+  /// Picks a shop (null = all shops) and brings its dresses into view.
+  void _selectShop(Shop? shop) {
     setState(() {
       _shopFilter = shop;
       _filter = null;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(_shopKey));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _resultsKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOutCubic,
+          alignment: 0.12, // just under the pinned navbar, so the dresses fill the screen
+        );
+      }
+    });
   }
 
-  Widget _shops(double gut, double width) {
+  int _countFor(Shop? shop) => shop == null ? kProducts.length : kProducts.where((p) => p.shop.id == shop.id).length;
+
+  Widget _shopPicker(double gut, double width, int shown) {
     final size = (width * 0.08).clamp(44.0, 112.0);
+    final shop = _shopFilter;
+    final gridPad = ((width - 1000) / 2).clamp(gut, double.infinity);
+
     return Padding(
       key: _shopsKey,
-      padding: EdgeInsets.fromLTRB(gut, (width * 0.09).clamp(56.0, 120.0), gut, (width * 0.07).clamp(40.0, 100.0)),
+      padding: EdgeInsets.fromLTRB(gut, (width * 0.08).clamp(48.0, 110.0), gut, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -310,34 +305,57 @@ class _HomeScreenState extends State<HomeScreen> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 360),
                   child: const Text(
-                    'Every dress on the rail comes from one of these boutiques. Tap a shop to see only its dresses.',
+                    'Every dress comes from one of these boutiques, all in Perinthalmanna, Kerala. Pick a shop to see its dresses.',
                     style: TextStyle(color: kMute, fontSize: 15, height: 1.45),
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(height: (width * 0.04).clamp(24.0, 44.0)),
-          LayoutBuilder(builder: (context, c) {
-            final cols = (c.maxWidth / 300).floor().clamp(1, 4);
-            final cardW = c.maxWidth / cols;
-            return Wrap(
+          SizedBox(height: (width * 0.03).clamp(20.0, 36.0)),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _ShopTab(label: 'All shops', count: _countFor(null), selected: shop == null, onTap: () => _selectShop(null)),
+              for (final s in kShops)
+                _ShopTab(label: s.name, count: _countFor(s), selected: shop?.id == s.id, onTap: () => _selectShop(s)),
+            ],
+          ),
+          const SizedBox(height: 20),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: _ShopPanel(key: ValueKey(shop?.id ?? 'all'), shop: shop, dresses: _countFor(shop), shops: kShops.length),
+          ),
+          const SizedBox(height: 36),
+          // Header of the dresses below: what is shown + the colour filter.
+          Padding(
+            key: _resultsKey,
+            padding: EdgeInsets.symmetric(horizontal: gridPad - gut),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 12,
+              spacing: 16,
               children: [
-                for (var i = 0; i < kShops.length; i++)
-                  SizedBox(
-                    width: cardW,
-                    child: _ShopCard(
-                      shop: kShops[i],
-                      number: i + 1,
-                      first: i < cols,
-                      leftEdge: i % cols == 0,
-                      count: kProducts.where((p) => p.shop.id == kShops[i].id).length,
-                      onTap: () => _filterByShop(kShops[i]),
-                    ),
-                  ),
+                Text(
+                  'DRESSES FROM ${(shop?.name ?? 'all shops').toUpperCase()} · $shown',
+                  style: mono(weight: FontWeight.w600),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _Chip('All', _filter == null, () => setState(() => _filter = null)),
+                    _Chip('White', _filter == Tone.white, () => setState(() => _filter = Tone.white)),
+                    _Chip('Black', _filter == Tone.black, () => setState(() => _filter = Tone.black)),
+                    _Chip('Colour', _filter == Tone.colour, () => setState(() => _filter = Tone.colour)),
+                  ],
+                ),
               ],
-            );
-          }),
+            ),
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -346,12 +364,21 @@ class _HomeScreenState extends State<HomeScreen> {
   // ───────── About ─────────
 
   Widget _about(double gut, double width) {
-    final size = (width * 0.105).clamp(44.0, 168.0);
-    const facts = [
-      ('FULLY LINED', 'Fluid, breathable fabrics that drape beautifully and never cling in the wrong places.'),
-      ('SMALL RUNS', "Every drop is made in limited numbers. When it's off the rail, it's gone."),
-      ('30 DAYS', 'Not the one? Send it back within 30 days, no questions asked.'),
+    final size = (width * 0.072).clamp(30.0, 110.0);
+    final dresses = kProducts.length;
+    final stocked = kShops.where((sh) => kProducts.any((p) => p.shop.id == sh.id)).length;
+
+    const steps = [
+      ('01', 'PICK', 'Scroll the rail, turn a dress to the front and zoom in. See its fabric, fit, price and the shop that sells it.'),
+      ('02', 'CALL', 'Tap "Call to hold" on any dress. The shop keeps it aside for you - tell them the style number and your size.'),
+      ('03', 'VISIT', 'Walk in, try it on and pay at the shop. If it is not the one, you have lost nothing.'),
     ];
+    final stats = [
+      ('${kShops.length}', 'SHOPS'),
+      ('$dresses', 'DRESSES ON THE RAIL'),
+      ('1', 'TOWN - PERINTHALMANNA'),
+    ];
+    const grey = Color(0xFFC4C4C4);
 
     return Container(
       key: _aboutKey,
@@ -361,15 +388,17 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Reveal(child: Text('ABOUT VANGYO', style: mono(color: kWhite))),
+          const SizedBox(height: 18),
           Reveal(
             child: Semantics(
               header: true,
               child: Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(text: 'BLACK.\n'),
+                    const TextSpan(text: "PERINTHALMANNA'S\n"),
                     TextSpan(
-                      text: 'WHITE.\n',
+                      text: 'DRESS RAIL.',
                       style: TextStyle(
                         foreground: Paint()
                           ..style = PaintingStyle.stroke
@@ -377,19 +406,51 @@ class _HomeScreenState extends State<HomeScreen> {
                           ..color = kWhite,
                       ),
                     ),
-                    const TextSpan(text: 'NOTHING IN BETWEEN.'),
                   ],
                 ),
-                style: display(size, color: kWhite, spacing: -0.045, height: 0.88),
+                style: display(size, color: kWhite, spacing: -0.045, height: 0.9),
               ),
             ),
           ),
-          SizedBox(height: (width * 0.08).clamp(48.0, 110.0)),
+          const SizedBox(height: 28),
+          Reveal(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: const Text(
+                "VANGYO puts the women's dress shops of Perinthalmanna, Kerala on one rail. "
+                'Every boutique shows its dresses here, so you can see what the whole town has, '
+                'pick your favourite dress from your favourite shop, and call the shop to hold it for you.',
+                style: TextStyle(color: grey, fontSize: 17, height: 1.5),
+              ),
+            ),
+          ),
+          SizedBox(height: (width * 0.05).clamp(32.0, 64.0)),
+          Wrap(
+            spacing: 56,
+            runSpacing: 24,
+            children: [
+              for (final st in stats)
+                Reveal(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(st.$1, style: display(56, color: kWhite, spacing: -0.03, height: 1)),
+                      const SizedBox(height: 6),
+                      Text(st.$2, style: mono(size: 11, color: grey, spacing: 0.1)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: (width * 0.06).clamp(40.0, 80.0)),
+          Reveal(child: Text('HOW TO HOLD A DRESS', style: mono(color: kWhite, weight: FontWeight.w700))),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 48,
             runSpacing: 8,
             children: [
-              for (var i = 0; i < facts.length; i++)
+              for (var i = 0; i < steps.length; i++)
                 Reveal(
                   delay: Duration(milliseconds: 100 * i),
                   child: Container(
@@ -400,14 +461,32 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(facts[i].$1, style: display(28, color: kWhite, spacing: -0.02, height: 1.1)),
+                        Text(steps[i].$1, style: mono(size: 11, color: grey)),
+                        const SizedBox(height: 8),
+                        Text(steps[i].$2, style: display(28, color: kWhite, spacing: -0.02, height: 1.1)),
                         const SizedBox(height: 10),
-                        Text(facts[i].$2, style: const TextStyle(color: Color(0xFFC4C4C4), height: 1.45)),
+                        Text(steps[i].$3, style: const TextStyle(color: grey, height: 1.45)),
                       ],
                     ),
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Reveal(
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                _OnDarkButton('Pick a dress', () => _scroll.animateTo(0, duration: const Duration(milliseconds: 800), curve: Curves.easeInOutCubic)),
+                _OnDarkButton('See the shops', () => _goTo(_shopsKey), outline: true),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          Text(
+            '$stocked OF ${kShops.length} SHOPS HAVE DRESSES ON THE RAIL TODAY. THE REST ARE JOINING SOON.',
+            style: mono(size: 11, color: grey, spacing: 0.08),
           ),
         ],
       ),
@@ -442,17 +521,89 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // ───────── Small pieces ─────────
 
+class _OnDarkButton extends StatelessWidget {
+  const _OnDarkButton(this.label, this.onTap, {this.outline = false});
+
+  final String label;
+  final VoidCallback onTap;
+  final bool outline;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hoverable(
+      onTap: onTap,
+      semanticLabel: label,
+      builder: (_, active) {
+        final filled = outline ? active : !active;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          decoration: BoxDecoration(color: filled ? kWhite : kBlack, border: Border.all(color: kWhite)),
+          child: Text(
+            label.toUpperCase(),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: filled ? kBlack : kWhite),
+          ),
+        );
+      },
+    );
+  }
+}
+
+const String kTagline = 'Pick your fav dress from your fav shop';
+
+/// The black "pick your fav dress from your fav shop" tag.
+class _Tag extends StatelessWidget {
+  const _Tag(this.label, {this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = Hoverable(
+      onTap: onTap,
+      focusable: false,
+      semanticLabel: label,
+      builder: (_, active) => AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? kWhite : kBlack,
+          border: Border.all(color: kBlack),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label.toUpperCase(),
+                style: mono(size: 11, weight: FontWeight.w700, spacing: 0.1, color: active ? kBlack : kWhite),
+              ),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              Text('↓', style: mono(size: 12, weight: FontWeight.w700, spacing: 0, color: active ? kBlack : kWhite)),
+            ],
+          ],
+        ),
+      ),
+    );
+    return pill;
+  }
+}
+
 class _Ticker extends StatelessWidget {
   const _Ticker();
 
   static const _items = [
-    'Free shipping over ₹1,499',
+    "Perinthalmanna's dress shops, one rail",
     '✕',
-    '30-day returns',
+    'Call the shop to hold your dress',
     '✕',
-    'Small runs only',
+    'Try it on, pay at the shop',
     '✕',
-    'Made for women, made to move',
+    kTagline,
     '✕',
   ];
 
@@ -600,78 +751,119 @@ class _LogoMark extends CustomPainter {
   bool shouldRepaint(_LogoMark old) => false;
 }
 
-/// One boutique in the shops section.
-class _ShopCard extends StatelessWidget {
-  const _ShopCard({
-    required this.shop,
-    required this.number,
-    required this.first,
-    required this.leftEdge,
-    required this.count,
-    required this.onTap,
-  });
+/// One selectable shop name.
+class _ShopTab extends StatelessWidget {
+  const _ShopTab({required this.label, required this.count, required this.selected, required this.onTap});
 
-  final Shop shop;
-  final int number;
-  final bool first;
-  final bool leftEdge;
+  final String label;
   final int count;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const line = BorderSide(color: kBlack);
     return Hoverable(
       onTap: onTap,
-      semanticLabel: '${shop.name}, ${shop.city}, $count dresses',
-      builder: (context, active) => AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        height: 230,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: active ? kBlack : kWhite,
-          border: Border(
-            top: first ? line : BorderSide.none,
-            left: leftEdge ? line : BorderSide.none,
-            right: line,
-            bottom: line,
+      semanticLabel: '$label, $count ${count == 1 ? 'dress' : 'dresses'}${selected ? ', selected' : ''}',
+      builder: (_, active) {
+        final fg = selected ? kWhite : kBlack;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: BoxDecoration(
+            color: selected ? kBlack : (active ? kSoft : kWhite),
+            border: Border.all(color: kBlack),
           ),
-        ),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: active ? kWhite : kBlack),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(number.toString().padLeft(2, '0'), style: mono(size: 11)),
-                  Text(active ? 'VIEW →' : '', style: mono(size: 11)),
-                ],
-              ),
-              const Spacer(),
-              Text(shop.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: display(26, spacing: -0.02, height: 1.05)),
-              const SizedBox(height: 8),
               Text(
-                shop.tagline,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, height: 1.35, color: active ? const Color(0xFFC4C4C4) : kMute),
+                label.toUpperCase(),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: fg),
               ),
-              const SizedBox(height: 12),
-              Text(
-                '${shop.city} · EST. ${shop.since} · ${count == 0 ? 'SOON' : '$count ${count == 1 ? 'DRESS' : 'DRESSES'}'}'.toUpperCase(),
-                style: mono(size: 11, spacing: 0.08),
-              ),
+              const SizedBox(width: 10),
+              Text('$count', style: mono(size: 11, spacing: 0, color: fg.withValues(alpha: 0.6))),
             ],
           ),
-        ),
+        );
+      },
+    );
+  }
+}
+
+/// Details of the chosen shop (or of all shops), shown above its dresses.
+class _ShopPanel extends StatelessWidget {
+  const _ShopPanel({super.key, required this.shop, required this.dresses, required this.shops});
+
+  final Shop? shop;
+  final int dresses;
+  final int shops;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = shop;
+    final width = MediaQuery.sizeOf(context).width;
+    final dressCount = '$dresses ${dresses == 1 ? 'dress' : 'dresses'}';
+
+    return Container(
+      width: double.infinity,
+      color: kBlack,
+      padding: EdgeInsets.all((width * 0.025).clamp(20.0, 36.0)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s == null ? 'ALL SHOPS' : 'SHOP', style: mono(size: 11, color: kDim)),
+          const SizedBox(height: 8),
+          Text(
+            (s?.name ?? 'Every dress on the rail').toUpperCase(),
+            style: display((width * 0.05).clamp(28.0, 56.0), color: kWhite, spacing: -0.03, height: 0.98),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            s?.tagline ?? 'Pick a shop above to see only its dresses.',
+            style: const TextStyle(color: Color(0xFFC4C4C4), fontSize: 15, height: 1.4),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 32,
+            runSpacing: 12,
+            children: [
+              _Fact('Location', s?.location ?? '$kShopCity, $kShopState'),
+              if (s != null) ...[
+                _Fact('Since', '${s.since}'),
+                _Fact('Speciality', s.speciality),
+              ] else
+                _Fact('Shops', '$shops'),
+              _Fact('On the rail', dressCount),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-/// One cell of the shop grid.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label.toUpperCase(), style: mono(size: 10, color: kDim)),
+        const SizedBox(height: 3),
+        Text(value, style: const TextStyle(color: kWhite, fontSize: 14, fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
+/// One cell of the dress grid (two to a row).
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -698,89 +890,118 @@ class ProductCard extends StatelessWidget {
       bottom: line,
     );
 
-    return Reveal(
-      delay: Duration(milliseconds: 70 * (index % cols)),
-      child: Hoverable(
-        onTap: onTap,
-        semanticLabel: '${product.name}, ${inr(product.price)}, ${product.toneLabel}, ${product.shop.name}',
-        builder: (context, active) => AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          decoration: BoxDecoration(color: active ? kBlack : kWhite, border: border),
-          child: AnimatedDefaultTextStyle(
+    return LayoutBuilder(builder: (context, c) {
+      final compact = c.maxWidth < 260;
+      return Reveal(
+        delay: Duration(milliseconds: 70 * (index % cols)),
+        child: Hoverable(
+          onTap: onTap,
+          semanticLabel: '${product.name}, ${inr(product.price)}, ${product.toneLabel}, ${product.shop.name}',
+          builder: (context, active) => AnimatedContainer(
             duration: const Duration(milliseconds: 300),
-            style: TextStyle(color: active ? kWhite : kBlack),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(number.toString().padLeft(2, '0'), style: mono(size: 11)),
-                    ListenableBuilder(
-                      listenable: bag,
-                      builder: (_, _) => Text(bag.contains(product) ? '✓ IN BAG' : '', style: mono(size: 11)),
-                    ),
-                  ],
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Center(
-                      child: AnimatedSlide(
-                        duration: const Duration(milliseconds: 600),
-                        curve: Curves.easeOutCubic,
-                        offset: active ? const Offset(0, -0.04) : Offset.zero,
-                        child: AnimatedRotation(
+            padding: compact ? const EdgeInsets.fromLTRB(12, 12, 12, 14) : const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            decoration: BoxDecoration(color: active ? kBlack : kWhite, border: border),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 300),
+              style: TextStyle(color: active ? kWhite : kBlack),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(number.toString().padLeft(2, '0'), style: mono(size: 11)),
+                      ListenableBuilder(
+                        listenable: bag,
+                        builder: (_, _) => Text(bag.contains(product) ? '✓ IN BAG' : '', style: mono(size: 11)),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: compact ? 6 : 8),
+                      child: Center(
+                        child: AnimatedSlide(
                           duration: const Duration(milliseconds: 600),
                           curve: Curves.easeOutCubic,
-                          turns: active ? -3 / 360 : 0,
-                          child: AnimatedScale(
+                          offset: active ? const Offset(0, -0.04) : Offset.zero,
+                          child: AnimatedRotation(
                             duration: const Duration(milliseconds: 600),
                             curve: Curves.easeOutCubic,
-                            scale: active ? 1.05 : 1,
-                            child: DressView(product, hanger: false),
+                            turns: active ? -3 / 360 : 0,
+                            child: AnimatedScale(
+                              duration: const Duration(milliseconds: 600),
+                              curve: Curves.easeOutCubic,
+                              scale: active ? 1.05 : 1,
+                              child: DressView(product, hanger: false),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Flexible(
+                  if (compact) ...[
+                    Text(
+                      product.name.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.2),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(inr(product.price), style: mono(size: 12, weight: FontWeight.w600, spacing: 0)),
+                    const SizedBox(height: 2),
+                    Opacity(
+                      opacity: 0.6,
                       child: Text(
-                        product.name.toUpperCase(),
+                        product.shop.name.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 0.3),
+                        style: mono(size: 10, spacing: 0.08),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Text(inr(product.price), style: mono(size: 15, weight: FontWeight.w600, spacing: 0)),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Opacity(
-                  opacity: 0.6,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text('${product.shop.name} · ${product.toneLabel}'.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 11, spacing: 0.1)),
+                  ] else ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            product.name.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 0.3),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(inr(product.price), style: mono(size: 15, weight: FontWeight.w600, spacing: 0)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Opacity(
+                      opacity: 0.6,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${product.shop.name} · ${product.toneLabel}'.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: mono(size: 11, spacing: 0.1),
+                            ),
+                          ),
+                          Text(active ? 'PICK →' : '', style: mono(size: 11, spacing: 0.1)),
+                        ],
                       ),
-                      Text(active ? 'PICK →' : '', style: mono(size: 11, spacing: 0.1)),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 }

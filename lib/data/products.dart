@@ -43,6 +43,9 @@ class Product {
   /// Shown instead of "White"/"Black" when set.
   final String? colourName;
 
+  /// e.g. VG-03: what you tell the shop when you call to hold the dress.
+  String get styleNo => 'VG-${(kProducts.indexOf(this) + 1).toString().padLeft(2, '0')}';
+
   String get toneLabel => colourName ?? (tone == Tone.white ? 'White' : 'Black');
 }
 

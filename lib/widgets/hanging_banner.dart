@@ -23,7 +23,9 @@ import 'dress.dart';
 class HangingBanner extends StatefulWidget {
   const HangingBanner({super.key, required this.onPick, this.pageScroll});
 
-  final ValueChanged<Product> onPick;
+  /// Called with the dress and where it hangs on screen (the zoom window grows
+  /// from, and shrinks back to, that point).
+  final void Function(Product product, Offset origin) onPick;
   final ScrollController? pageScroll;
 
   @override
@@ -168,11 +170,12 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
     _frame.value++;
   }
 
-  void _tapDress(int j, Product p) {
+  void _tapDress(int j, Product p, double cx) {
     if (_sel == j && (_open[j] ?? 0) > 0.6) {
-      // Already facing front: pick it, and put it back on the rail.
-      _sel = null;
-      widget.onPick(p);
+      // Already facing front: zoom into it. It stays turned to the front, so
+      // closing the window zooms back out onto it.
+      final box = context.findRenderObject() as RenderBox;
+      widget.onPick(p, box.localToGlobal(Offset(cx, _iw * 0.875)));
     } else {
       _sel = j;
       _speed = 0;
@@ -321,7 +324,7 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
                   side: side,
                   open: t,
                   wind: t > 0.001 ? _wind : null,
-                  onTap: () => _tapDress(j, p),
+                  onTap: () => _tapDress(j, p, cx),
                 ),
               ),
             );

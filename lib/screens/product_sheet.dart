@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 
 import '../data/bag.dart';
 import '../data/products.dart';
+import '../data/shops.dart';
 import '../theme.dart';
+import '../widgets/call.dart';
 import '../widgets/common.dart';
 import '../widgets/dress.dart';
 
@@ -16,6 +18,7 @@ import '../widgets/dress.dart';
 Future<void> showProductSheet(
   BuildContext context,
   Product product, {
+  Offset? origin,
   VoidCallback? onViewBag,
 }) {
   final wide = MediaQuery.sizeOf(context).width >= 800;
@@ -27,12 +30,20 @@ Future<void> showProductSheet(
       barrierDismissible: true,
       barrierLabel: 'Close',
       barrierColor: kBlack.withValues(alpha: 0.78),
-      transitionDuration: const Duration(milliseconds: 420),
+      transitionDuration: const Duration(milliseconds: 480),
+      // Zoom in from the dress you tapped on the banner; zoom back out onto it
+      // when closed.
       transitionBuilder: (context, anim, _, child) {
-        final t = Curves.easeOutCubic.transform(anim.value);
+        final closing = anim.status == AnimationStatus.reverse;
+        final t = (closing ? Curves.easeInCubic : Curves.easeOutCubic).transform(anim.value);
         return Opacity(
-          opacity: t,
-          child: Transform.scale(scale: 0.82 + 0.18 * t, child: child),
+          opacity: (anim.value * 1.8).clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: 0.08 + 0.92 * t,
+            origin: origin,
+            alignment: origin == null ? Alignment.center : null,
+            child: child,
+          ),
         );
       },
       pageBuilder: (context, _, _) {
@@ -473,7 +484,31 @@ class _Details extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
-          VButton(label: 'Add to bag — ${inr(p.price)}', onTap: onAdd),
+          // Hold it: ring the shop and they set it aside.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(border: Border.all(color: kBlack), color: kSoft),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('HOLD THIS DRESS', style: mono(weight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(
+                  'Call ${shop.name} and they will keep it aside for you. Try it on in the shop and pay there.',
+                  style: const TextStyle(color: kMute, fontSize: 14, height: 1.45),
+                ),
+                const SizedBox(height: 14),
+                VButton(label: 'Call to hold — ${shop.phone}', onTap: () => callShop(context, shop)),
+                const SizedBox(height: 12),
+                Text('TELL THEM: ${p.styleNo} · ${p.name} · SIZE $size'.toUpperCase(), style: mono(size: 11, spacing: 0.08)),
+                const SizedBox(height: 2),
+                Text('${kShopHours.toUpperCase()} · ${shop.location.toUpperCase()}', style: mono(size: 11, color: kMute, spacing: 0.08)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          VButton(label: 'Add to bag — ${inr(p.price)}', onTap: onAdd, inverted: true),
           const SizedBox(height: 30),
           Text('DRESS DETAILS', style: mono(weight: FontWeight.w700)),
           const SizedBox(height: 6),
@@ -482,7 +517,7 @@ class _Details extends StatelessWidget {
           _Spec('Fit', p.fit),
           _Spec('Sizes', '${kSizes.first} – ${kSizes.last}'),
           _Spec('Care', 'Gentle wash, hang dry'),
-          _Spec('Style no.', 'VG-$number'),
+          _Spec('Style no.', p.styleNo),
           const SizedBox(height: 26),
           Container(
             width: double.infinity,
@@ -497,7 +532,9 @@ class _Details extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(shop.tagline, style: const TextStyle(color: kMute, fontSize: 14, height: 1.4)),
                 const SizedBox(height: 10),
-                _Spec('Location', shop.city),
+                _Spec('Location', shop.location),
+                _Spec('Phone', shop.phone),
+                _Spec('Hours', kShopHours),
                 _Spec('Since', '${shop.since}'),
                 _Spec('Speciality', shop.speciality),
                 _Spec('On the rail', '$onRail ${onRail == 1 ? 'dress' : 'dresses'}'),
@@ -505,7 +542,7 @@ class _Details extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          Text('FREE RETURNS WITHIN 30 DAYS', style: mono(size: 11, color: kMute, spacing: 0.08)),
+          Text('PRICE AS IN THE SHOP · PAY WHEN YOU COLLECT', style: mono(size: 11, color: kMute, spacing: 0.08)),
         ],
       ),
     );
