@@ -1,0 +1,8 @@
+build
+.dart_tool
+.flutter-sdk
+android
+windows
+design
+tools
+test

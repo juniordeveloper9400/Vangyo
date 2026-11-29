@@ -1,38 +1,46 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    This is a placeholder for the base href; `flutter build web` replaces it
+    (serve from a sub-path with --base-href).
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="VANGYO - dresses from boutiques in Perinthalmanna, Kerala, hung on a rail you can scroll, turn and pick from.">
+  <meta name="theme-color" content="#000000">
+
+  <meta property="og:title" content="VANGYO - Pick it off the rail">
+  <meta property="og:description" content="Dresses from boutiques in Perinthalmanna, Kerala, hung on a rail you can scroll, turn and pick from.">
+  <meta property="og:type" content="website">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="vangyo">
+  <meta name="apple-mobile-web-app-title" content="VANGYO">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>vangyo</title>
+  <title>VANGYO - Pick it off the rail</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; }
+    /* Shown until the app has loaded; the app paints over it. */
+    #boot {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font: 900 20px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.4em;
+    }
+  </style>
 </head>
 <body>
+  <div id="boot">VANGYO</div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
