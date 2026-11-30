@@ -3,10 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'products.dart';
 
 class BagLine {
-  BagLine(this.product, this.size, this.qty);
+  BagLine(this.product, this.size, this.colour, this.qty);
 
   final Product product;
   final String size;
+  final String colour;
   int qty;
 }
 
@@ -20,12 +21,15 @@ class BagModel extends ChangeNotifier {
 
   bool contains(Product p) => _lines.any((l) => l.product.id == p.id);
 
-  void add(Product p, String size) {
-    final i = _lines.indexWhere((l) => l.product.id == p.id && l.size == size);
+  void add(Product p, String size, [String? colour]) {
+    final c = colour ?? p.toneLabel;
+    final i = _lines.indexWhere(
+      (l) => l.product.id == p.id && l.size == size && l.colour == c,
+    );
     if (i >= 0) {
       _lines[i].qty++;
     } else {
-      _lines.add(BagLine(p, size, 1));
+      _lines.add(BagLine(p, size, c, 1));
     }
     notifyListeners();
   }

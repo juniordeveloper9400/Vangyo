@@ -31,16 +31,27 @@
 
   <style>
     html, body { margin: 0; height: 100%; background: #000; }
-    /* Shown until the app has loaded; the app paints over it. */
+    /* The same logo as the app's opening screen, shown until Flutter is ready. */
     #boot {
+      --k: min(3.4px, 0.604vw);
       position: fixed; inset: 0;
       display: flex; align-items: center; justify-content: center;
-      color: #fff; font: 900 20px/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.4em;
+      gap: calc(10 * var(--k)); transform: translateY(-2vh);
+      color: #fff;
+      font: 900 calc(18 * var(--k))/1 "Helvetica Neue", Arial, sans-serif;
+      letter-spacing: calc(4 * var(--k));
     }
+    #boot svg { width: calc(30 * var(--k)); height: calc(30 * var(--k)); }
   </style>
 </head>
 <body>
-  <div id="boot">VANGYO</div>
+  <div id="boot">
+    <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 15.5L16 8.2L29.5 15.5M16 8.2V6.4C16 4.5 17.3 3 19 3C20.7 3 21.9 4.3 21.9 5.8" stroke-width="2"/>
+      <path d="M7.5 14L16 29.5L24.5 14" stroke-width="4.2"/>
+    </svg>
+    <span>VANGYO</span>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

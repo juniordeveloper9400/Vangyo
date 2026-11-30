@@ -46,14 +46,18 @@ class _HoverableState extends State<Hoverable> {
       child: FocusableActionDetector(
         enabled: widget.onTap != null,
         focusNode: _node,
-        mouseCursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+        mouseCursor: widget.onTap != null
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
         onShowHoverHighlight: (v) => setState(() => _hover = v),
         onShowFocusHighlight: (v) => setState(() => _focus = v),
         actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
-            widget.onTap?.call();
-            return null;
-          }),
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap?.call();
+              return null;
+            },
+          ),
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -161,7 +165,10 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
+        position: Tween(
+          begin: const Offset(0, 0.06),
+          end: Offset.zero,
+        ).animate(curved),
         child: widget.child,
       ),
     );
@@ -179,7 +186,8 @@ class MarqueeStrip extends StatefulWidget {
   State<MarqueeStrip> createState() => _MarqueeStripState();
 }
 
-class _MarqueeStripState extends State<MarqueeStrip> with SingleTickerProviderStateMixin {
+class _MarqueeStripState extends State<MarqueeStrip>
+    with SingleTickerProviderStateMixin {
   final ScrollController _scroll = ScrollController();
   late final Ticker _ticker;
   Duration _last = Duration.zero;
@@ -230,13 +238,54 @@ class _MarqueeStripState extends State<MarqueeStrip> with SingleTickerProviderSt
               child: Center(
                 child: Text(
                   widget.items[i % widget.items.length].toUpperCase(),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.5),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.5,
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A button for black backgrounds: white fill, inverting on hover (or outlined).
+class OnDarkButton extends StatelessWidget {
+  const OnDarkButton(this.label, this.onTap, {super.key, this.outline = false});
+
+  final String label;
+  final VoidCallback onTap;
+  final bool outline;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hoverable(
+      onTap: onTap,
+      semanticLabel: label,
+      builder: (_, active) {
+        final filled = outline ? active : !active;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          decoration: BoxDecoration(
+            color: filled ? kWhite : kBlack,
+            border: Border.all(color: kWhite),
+          ),
+          child: Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+              color: filled ? kBlack : kWhite,
+            ),
+          ),
+        );
+      },
     );
   }
 }

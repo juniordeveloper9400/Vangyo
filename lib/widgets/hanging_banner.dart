@@ -25,14 +25,19 @@ class HangingBanner extends StatefulWidget {
 
   /// Called with the dress and where it hangs on screen (the zoom window grows
   /// from, and shrinks back to, that point).
-  final void Function(Product product, Offset origin) onPick;
+  ///
+  /// [release] is to be called when the window starts closing: the banner then
+  /// lets go of the chosen dress and packs the whole rail together again.
+  final void Function(Product product, Offset origin, VoidCallback release)
+  onPick;
   final ScrollController? pageScroll;
 
   @override
   State<HangingBanner> createState() => _HangingBannerState();
 }
 
-class _HangingBannerState extends State<HangingBanner> with SingleTickerProviderStateMixin {
+class _HangingBannerState extends State<HangingBanner>
+    with SingleTickerProviderStateMixin {
   static const double _baseSpeed = 55; // px / second
   static const double _maxSpeed = 3500;
 
@@ -100,10 +105,14 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
     final dy = y - _lastPage;
     _lastPage = y;
     if (_reduceMotion || dy == 0 || y > 900) return;
-    _speed = (_speed + (dy * 3).clamp(-900.0, 900.0)).clamp(-_maxSpeed, _maxSpeed);
+    _speed = (_speed + (dy * 3).clamp(-900.0, 900.0)).clamp(
+      -_maxSpeed,
+      _maxSpeed,
+    );
   }
 
-  bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  bool get _reduceMotion =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   void _onTick(Duration elapsed) {
     final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.033);
@@ -140,7 +149,9 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
     for (final k in <int>{..._open.keys, ?_sel}) {
       final cur = _open[k] ?? 0;
       final goal = k == _sel ? 1.0 : 0.0;
-      final next = cur < goal ? math.min(goal, cur + rate) : math.max(goal, cur - rate);
+      final next = cur < goal
+          ? math.min(goal, cur + rate)
+          : math.max(goal, cur - rate);
       if (next <= 0 && k != _sel) {
         _open.remove(k);
       } else {
@@ -172,10 +183,16 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
 
   void _tapDress(int j, Product p, double cx) {
     if (_sel == j && (_open[j] ?? 0) > 0.6) {
-      // Already facing front: zoom into it. It stays turned to the front, so
-      // closing the window zooms back out onto it.
+      // Already facing front: zoom into it. When the window starts to close the
+      // dress turns back and the full rail packs together again.
       final box = context.findRenderObject() as RenderBox;
-      widget.onPick(p, box.localToGlobal(Offset(cx, _iw * 0.875)));
+      widget.onPick(p, box.localToGlobal(Offset(cx, _iw * 0.875)), () {
+        Future<void>.delayed(const Duration(milliseconds: 120), () {
+          if (!mounted) return;
+          _sel = null;
+          _centering = false;
+        });
+      });
     } else {
       _sel = j;
       _speed = 0;
@@ -206,78 +223,88 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      _vw = c.maxWidth;
-      final small = _vw < 640;
-      _iw = small ? 140 : 180;
-      _gap = small ? 28 : 36;
-      final height = _iw * 350 / 200 + 52 + 36;
+    return LayoutBuilder(
+      builder: (context, c) {
+        _vw = c.maxWidth;
+        final small = _vw < 640;
+        _iw = small ? 140 : 180;
+        _gap = small ? 28 : 36;
+        final height = _iw * 350 / 200 + 52 + 36;
 
-      return MouseRegion(
-        cursor: _drag ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-        onEnter: (_) => _hover = true,
-        onExit: (_) => _hover = false,
-        child: Listener(
-          onPointerSignal: (e) {
-            if (e is PointerScrollEvent && !_reduceMotion) {
-              _speed = (_speed + e.scrollDelta.dx * 6).clamp(-_maxSpeed, _maxSpeed);
-            }
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _sel = null, // tap the empty rail: everything turns back
-            onHorizontalDragStart: _dragStart,
-            onHorizontalDragUpdate: _dragUpdate,
-            onHorizontalDragEnd: (d) => _dragEnd(d.primaryVelocity ?? 0),
-            onHorizontalDragCancel: () => _dragEnd(0),
-            child: SizedBox(
-              height: height,
-              width: double.infinity,
-              child: ClipRect(
-                child: Stack(
-                  children: [
-                    // The rope.
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: _iw * DressPainter.ringY - 1.5,
-                      height: 3,
-                      child: const ColoredBox(color: kBlack),
-                    ),
-                    Positioned.fill(
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: _frame,
-                        builder: (context, _, _) => _items(),
-                      ),
-                    ),
-                    // Edge fades.
-                    for (final left in [true, false])
+        return MouseRegion(
+          cursor: _drag ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+          onEnter: (_) => _hover = true,
+          onExit: (_) => _hover = false,
+          child: Listener(
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent && !_reduceMotion) {
+                _speed = (_speed + e.scrollDelta.dx * 6).clamp(
+                  -_maxSpeed,
+                  _maxSpeed,
+                );
+              }
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () =>
+                  _sel = null, // tap the empty rail: everything turns back
+              onHorizontalDragStart: _dragStart,
+              onHorizontalDragUpdate: _dragUpdate,
+              onHorizontalDragEnd: (d) => _dragEnd(d.primaryVelocity ?? 0),
+              onHorizontalDragCancel: () => _dragEnd(0),
+              child: SizedBox(
+                height: height,
+                width: double.infinity,
+                child: ClipRect(
+                  child: Stack(
+                    children: [
+                      // The rope.
                       Positioned(
-                        top: 0,
-                        bottom: 0,
-                        left: left ? 0 : null,
-                        right: left ? null : 0,
-                        width: (_vw * 0.09).clamp(40.0, 140.0),
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: left ? Alignment.centerLeft : Alignment.centerRight,
-                                end: left ? Alignment.centerRight : Alignment.centerLeft,
-                                colors: const [kWhite, Color(0x00FFFFFF)],
+                        left: 0,
+                        right: 0,
+                        top: _iw * DressPainter.ringY - 1.5,
+                        height: 3,
+                        child: const ColoredBox(color: kBlack),
+                      ),
+                      Positioned.fill(
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: _frame,
+                          builder: (context, _, _) => _items(),
+                        ),
+                      ),
+                      // Edge fades.
+                      for (final left in [true, false])
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          left: left ? 0 : null,
+                          right: left ? null : 0,
+                          width: (_vw * 0.09).clamp(40.0, 140.0),
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: left
+                                      ? Alignment.centerLeft
+                                      : Alignment.centerRight,
+                                  end: left
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  colors: const [kWhite, Color(0x00FFFFFF)],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   Widget _items() {
@@ -287,14 +314,20 @@ class _HangingBannerState extends State<HangingBanner> with SingleTickerProvider
     final last = ((_x + _vw + _iw / 2) / side).ceil() + margin;
 
     // Dresses that are (turning) open push their neighbours aside.
-    final opened = [for (final e in _open.entries) (e.key, Curves.easeInOutCubic.transform(e.value))];
+    final opened = [
+      for (final e in _open.entries)
+        (e.key, Curves.easeInOutCubic.transform(e.value)),
+    ];
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
         for (var j = first; j <= last; j++)
           () {
-            final i = j % kProducts.length; // Dart's % is never negative for a positive divisor
+            final i =
+                j %
+                kProducts
+                    .length; // Dart's % is never negative for a positive divisor
             final p = kProducts[i];
             final k = 0.8 + ((i * 37) % 5) / 10;
             final period = 4.2 + (i * 0.53) % 2;
@@ -363,7 +396,9 @@ class _HangItem extends StatelessWidget {
       child: Hoverable(
         onTap: onTap,
         focusable: false,
-        semanticLabel: facing ? 'Pick ${product.name}, ${inr(product.price)}' : 'Show ${product.name}',
+        semanticLabel: facing
+            ? 'Pick ${product.name}, ${inr(product.price)}'
+            : 'Show ${product.name}',
         builder: (context, active) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -397,7 +432,10 @@ class _HangItem extends StatelessWidget {
               opacity: open,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: active && facing ? kBlack : const Color(0x00000000),
                   border: Border.all(color: kBlack),
@@ -412,14 +450,18 @@ class _HangItem extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            '${bag.contains(product) ? '✓ ' : ''}${product.name}'.toUpperCase(),
+                            '${bag.contains(product) ? '✓ ' : ''}${product.name}'
+                                .toUpperCase(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: style.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(active && facing ? 'PICK +' : inr(product.price), style: style),
+                        Text(
+                          active && facing ? 'PICK +' : inr(product.price),
+                          style: style,
+                        ),
                       ],
                     );
                   },
@@ -441,10 +483,12 @@ class _HitBand extends SingleChildRenderObjectWidget {
   final double width;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderHitBand(width);
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHitBand(width);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderHitBand renderObject) => renderObject.band = width;
+  void updateRenderObject(BuildContext context, _RenderHitBand renderObject) =>
+      renderObject.band = width;
 }
 
 class _RenderHitBand extends RenderProxyBox {

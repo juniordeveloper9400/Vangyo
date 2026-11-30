@@ -10,7 +10,12 @@ const Color kHair = Color(0xFFD6D6D6);
 const Color kMute = Color(0xFF6B6B6B);
 const Color kDim = Color(0xFF9A9A9A);
 
-const List<String> _monoFallback = ['Menlo', 'Roboto Mono', 'Courier New', 'monospace'];
+const List<String> _monoFallback = [
+  'Menlo',
+  'Roboto Mono',
+  'Courier New',
+  'monospace',
+];
 
 /// Small uppercase technical text (labels, prices, hints).
 TextStyle mono({
@@ -18,16 +23,15 @@ TextStyle mono({
   Color? color,
   FontWeight weight = FontWeight.w500,
   double spacing = 0.14,
-}) =>
-    TextStyle(
-      fontFamily: 'Consolas',
-      fontFamilyFallback: _monoFallback,
-      fontSize: size,
-      fontWeight: weight,
-      letterSpacing: size * spacing,
-      color: color,
-      height: 1.35,
-    );
+}) => TextStyle(
+  fontFamily: 'Consolas',
+  fontFamilyFallback: _monoFallback,
+  fontSize: size,
+  fontWeight: weight,
+  letterSpacing: size * spacing,
+  color: color,
+  height: 1.35,
+);
 
 /// Heavy, tight display text (headlines, product names).
 TextStyle display(
@@ -36,14 +40,13 @@ TextStyle display(
   FontWeight weight = FontWeight.w900,
   double spacing = -0.035,
   double height = 0.92,
-}) =>
-    TextStyle(
-      fontSize: size,
-      fontWeight: weight,
-      letterSpacing: size * spacing,
-      height: height,
-      color: color,
-    );
+}) => TextStyle(
+  fontSize: size,
+  fontWeight: weight,
+  letterSpacing: size * spacing,
+  height: height,
+  color: color,
+);
 
 /// Horizontal page gutter that scales with the window.
 double gutterOf(BuildContext context) =>
@@ -71,7 +74,10 @@ ThemeData buildTheme() {
     highlightColor: Colors.transparent,
     hoverColor: Colors.transparent,
     visualDensity: VisualDensity.standard,
-    textTheme: Typography.blackMountainView.apply(bodyColor: kBlack, displayColor: kBlack),
+    textTheme: Typography.blackMountainView.apply(
+      bodyColor: kBlack,
+      displayColor: kBlack,
+    ),
     dividerColor: kBlack,
     appBarTheme: const AppBarTheme(
       backgroundColor: kWhite,

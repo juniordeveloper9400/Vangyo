@@ -1,13 +1,55 @@
+import 'package:flutter/painting.dart' show Color;
+
 import 'shops.dart';
 
 /// [colour] is for real photos in colours other than black or white.
 enum Tone { white, black, colour }
 
+/// How long / what kind of dress it is.
+enum DressType {
+  mini('Mini'),
+  midi('Midi'),
+  maxi('Maxi'),
+  bodycon('Bodycon'),
+  shirt('Shirt & tunic');
+
+  const DressType(this.label);
+  final String label;
+}
+
 /// The cut of a dress. Only used to draw a stand-in when a product has no photo.
-enum Silhouette { slip, wrap, skater, tiered, bodycon, shirt, aline, sundress, babydoll, pleated }
+enum Silhouette {
+  slip,
+  wrap,
+  skater,
+  tiered,
+  bodycon,
+  shirt,
+  aline,
+  sundress,
+  babydoll,
+  pleated,
+}
 
 /// The pattern of the stand-in drawing (see [Silhouette]).
-enum Pattern { plain, sheen, bloom, dots, ribbed, placket, stripes, gingham, pleats }
+enum Pattern {
+  plain,
+  sheen,
+  bloom,
+  dots,
+  ribbed,
+  placket,
+  stripes,
+  gingham,
+  pleats,
+}
+
+/// One colour a dress comes in (a swatch in the dress window).
+class DressColour {
+  const DressColour(this.name, this.color);
+  final String name;
+  final Color color;
+}
 
 class Product {
   const Product({
@@ -21,6 +63,9 @@ class Product {
     required this.shop,
     required this.fabric,
     required this.fit,
+    required this.colours,
+    required this.type,
+    this.sizes = kSizes,
     this.colourName,
   });
 
@@ -40,13 +85,25 @@ class Product {
   final String fabric;
   final String fit;
 
+  /// Colours the shop has. The FIRST is the one in the photo.
+  /// PLACEHOLDERS - edit with what each shop really stocks.
+  final List<DressColour> colours;
+
+  /// Mini, midi, maxi... used by the filter.
+  final DressType type;
+
+  /// The sizes the shop has in stock.
+  final List<String> sizes;
+
   /// Shown instead of "White"/"Black" when set.
   final String? colourName;
 
   /// e.g. VG-03: what you tell the shop when you call to hold the dress.
-  String get styleNo => 'VG-${(kProducts.indexOf(this) + 1).toString().padLeft(2, '0')}';
+  String get styleNo =>
+      'VG-${(kProducts.indexOf(this) + 1).toString().padLeft(2, '0')}';
 
-  String get toneLabel => colourName ?? (tone == Tone.white ? 'White' : 'Black');
+  String get toneLabel =>
+      colourName ?? (tone == Tone.white ? 'White' : 'Black');
 }
 
 const List<String> kSizes = ['XS', 'S', 'M', 'L', 'XL'];
@@ -61,10 +118,18 @@ const List<Product> kProducts = [
     colourName: 'Sage green',
     shape: Silhouette.babydoll,
     pattern: Pattern.plain,
-    note: 'A floaty chiffon midi with puff sleeves, a cinched waist and a big satin bow. Fully lined.',
+    note:
+        'A floaty chiffon midi with puff sleeves, a cinched waist and a big satin bow. Fully lined.',
     shop: kVami,
     fabric: 'Chiffon, fully lined',
     fit: 'Relaxed, cinched waist',
+    colours: [
+      DressColour('Sage green', Color(0xFF8DAA88)),
+      DressColour('Dusty pink', Color(0xFFE3B7B7)),
+      DressColour('Ivory', Color(0xFFF1EBDD)),
+      DressColour('Black', Color(0xFF111111)),
+    ],
+    type: DressType.midi,
   ),
   Product(
     id: 'pink-floral',
@@ -74,10 +139,18 @@ const List<Product> kProducts = [
     colourName: 'Pink floral',
     shape: Silhouette.babydoll,
     pattern: Pattern.bloom,
-    note: 'A romantic floral midi with puff sleeves, a covered-buckle belt and a full swishy skirt.',
+    note:
+        'A romantic floral midi with puff sleeves, a covered-buckle belt and a full swishy skirt.',
     shop: kPoshLounge,
     fabric: 'Floral crepe, lined',
     fit: 'Fit-and-flare, belted',
+    colours: [
+      DressColour('Pink floral', Color(0xFFE8789A)),
+      DressColour('Blue floral', Color(0xFF7C9CC8)),
+      DressColour('Cream floral', Color(0xFFEFE3CF)),
+    ],
+    type: DressType.midi,
+    sizes: ['S', 'M', 'L', 'XL'],
   ),
   Product(
     id: 'bloom-wrap',
@@ -87,10 +160,17 @@ const List<Product> kProducts = [
     colourName: 'Cream floral',
     shape: Silhouette.wrap,
     pattern: Pattern.bloom,
-    note: 'A true wrap dress in a soft cream floral, with flutter sleeves, a tie waist and a ruffled hem.',
+    note:
+        'A true wrap dress in a soft cream floral, with flutter sleeves, a tie waist and a ruffled hem.',
     shop: kHayashi,
     fabric: 'Soft viscose',
     fit: 'True wrap, tie waist',
+    colours: [
+      DressColour('Cream floral', Color(0xFFEFE3CF)),
+      DressColour('Rose floral', Color(0xFFD98BA0)),
+      DressColour('Sage floral', Color(0xFFA9BFA2)),
+    ],
+    type: DressType.midi,
   ),
   Product(
     id: 'gingham-doll',
@@ -100,10 +180,18 @@ const List<Product> kProducts = [
     colourName: 'Blue gingham',
     shape: Silhouette.babydoll,
     pattern: Pattern.gingham,
-    note: 'A tiered babydoll dress with puffed sleeves, a square neckline and a classic blue gingham check.',
+    note:
+        'A tiered babydoll dress with puffed sleeves, a square neckline and a classic blue gingham check.',
     shop: kLadiesPlanet,
     fabric: 'Cotton gingham',
     fit: 'Loose babydoll, tiered',
+    colours: [
+      DressColour('Blue gingham', Color(0xFF6F8FC4)),
+      DressColour('Black gingham', Color(0xFF222222)),
+      DressColour('Red gingham', Color(0xFFC0392B)),
+    ],
+    type: DressType.mini,
+    sizes: ['XS', 'S', 'M', 'L'],
   ),
   Product(
     id: 'pearl-maxi',
@@ -113,10 +201,18 @@ const List<Product> kProducts = [
     colourName: 'Ivory',
     shape: Silhouette.tiered,
     pattern: Pattern.plain,
-    note: 'A floor-length ivory maxi with balloon sleeves, a tie waist and tiers of soft, lightweight crepe.',
+    note:
+        'A floor-length ivory maxi with balloon sleeves, a tie waist and tiers of soft, lightweight crepe.',
     shop: kLeWhite,
     fabric: 'Lightweight crepe',
     fit: 'Relaxed, floor length',
+    colours: [
+      DressColour('Ivory', Color(0xFFF1EBDD)),
+      DressColour('Blush', Color(0xFFEBC9C4)),
+      DressColour('Black', Color(0xFF111111)),
+    ],
+    type: DressType.maxi,
+    sizes: ['S', 'M', 'L', 'XL'],
   ),
   Product(
     id: 'stripe-sundress',
@@ -126,10 +222,18 @@ const List<Product> kProducts = [
     colourName: 'Blue stripe',
     shape: Silhouette.sundress,
     pattern: Pattern.stripes,
-    note: 'A sweetheart sundress with thin straps, a fitted bodice and a full skirt in crisp blue-and-white stripes.',
+    note:
+        'A sweetheart sundress with thin straps, a fitted bodice and a full skirt in crisp blue-and-white stripes.',
     shop: kPiekStudio,
     fabric: 'Cotton poplin',
     fit: 'Fitted bodice, full skirt',
+    colours: [
+      DressColour('Blue stripe', Color(0xFF5B7DB1)),
+      DressColour('Black stripe', Color(0xFF222222)),
+      DressColour('Red stripe', Color(0xFFC0392B)),
+    ],
+    type: DressType.midi,
+    sizes: ['XS', 'S', 'M', 'L'],
   ),
   Product(
     id: 'midnight-skater',
@@ -139,10 +243,17 @@ const List<Product> kProducts = [
     colourName: 'Navy polka',
     shape: Silhouette.skater,
     pattern: Pattern.dots,
-    note: 'A fit-and-flare mini in midnight navy with white polka dots, short sleeves and a full circle skirt.',
+    note:
+        'A fit-and-flare mini in midnight navy with white polka dots, short sleeves and a full circle skirt.',
     shop: kEvasWardrobe,
     fabric: 'Stretch crepe',
     fit: 'Fit-and-flare, circle skirt',
+    colours: [
+      DressColour('Navy polka', Color(0xFF1B2547)),
+      DressColour('Black polka', Color(0xFF111111)),
+      DressColour('Wine polka', Color(0xFF6D1F36)),
+    ],
+    type: DressType.mini,
   ),
   Product(
     id: 'polka-midi',
@@ -152,10 +263,18 @@ const List<Product> kProducts = [
     colourName: 'Navy polka',
     shape: Silhouette.aline,
     pattern: Pattern.dots,
-    note: 'A navy midi with bold white polka dots, puff sleeves and a pretty tie waist.',
+    note:
+        'A navy midi with bold white polka dots, puff sleeves and a pretty tie waist.',
     shop: kYolik,
     fabric: 'Crepe, lined',
     fit: 'A-line, tie waist',
+    colours: [
+      DressColour('Navy polka', Color(0xFF1B2547)),
+      DressColour('Black polka', Color(0xFF111111)),
+      DressColour('Maroon polka', Color(0xFF7A2230)),
+    ],
+    type: DressType.midi,
+    sizes: ['S', 'M', 'L', 'XL'],
   ),
   Product(
     id: 'onyx-bodycon',
@@ -164,10 +283,18 @@ const List<Product> kProducts = [
     tone: Tone.black,
     shape: Silhouette.bodycon,
     pattern: Pattern.ribbed,
-    note: 'A ribbed stretch knit with a square neckline and short sleeves. Hugs the curves, never digs in.',
+    note:
+        'A ribbed stretch knit with a square neckline and short sleeves. Hugs the curves, never digs in.',
     shop: kHighFashion,
     fabric: 'Ribbed stretch knit',
     fit: 'Body-skimming',
+    colours: [
+      DressColour('Black', Color(0xFF111111)),
+      DressColour('Wine', Color(0xFF6D1F36)),
+      DressColour('Olive', Color(0xFF5E6444)),
+    ],
+    type: DressType.bodycon,
+    sizes: ['XS', 'S', 'M', 'L'],
   ),
   Product(
     id: 'blanc-shirt',
@@ -176,10 +303,18 @@ const List<Product> kProducts = [
     tone: Tone.white,
     shape: Silhouette.shirt,
     pattern: Pattern.placket,
-    note: 'A crisp white cotton shirt with a pointed collar, cuffed sleeves and a wide belt. Wear it long as a tunic.',
+    note:
+        'A crisp white cotton shirt with a pointed collar, cuffed sleeves and a wide belt. Wear it long as a tunic.',
     shop: kMina,
     fabric: 'Crisp cotton',
     fit: 'Shirt dress, belted',
+    colours: [
+      DressColour('White', Color(0xFFFFFFFF)),
+      DressColour('Sky blue', Color(0xFFA9C7E8)),
+      DressColour('Black', Color(0xFF111111)),
+    ],
+    type: DressType.shirt,
+    sizes: ['S', 'M', 'L', 'XL'],
   ),
 ];
 

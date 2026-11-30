@@ -67,7 +67,10 @@ class DressPainter extends CustomPainter {
         ..lineTo(72, 100)
         ..lineTo(70, 60)
         ..close(),
-      hemL: 48, hemR: 152, hemY: 296, hemCtrl: 308,
+      hemL: 48,
+      hemR: 152,
+      hemY: 296,
+      hemCtrl: 308,
     ),
     Silhouette.wrap: _Shape(
       Path()
@@ -85,8 +88,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(40, 66)
         ..lineTo(50, 34)
         ..close(),
-      hemL: 32, hemR: 168, hemY: 282, hemCtrl: 294,
-      waistY: 112, waistL: 68, waistR: 132,
+      hemL: 32,
+      hemR: 168,
+      hemY: 282,
+      hemCtrl: 294,
+      waistY: 112,
+      waistL: 68,
+      waistR: 132,
     ),
     Silhouette.skater: _Shape(
       Path()
@@ -101,8 +109,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(68, 66)
         ..lineTo(62, 32)
         ..close(),
-      hemL: 26, hemR: 174, hemY: 196, hemCtrl: 210,
-      waistY: 100, waistL: 72, waistR: 128,
+      hemL: 26,
+      hemR: 174,
+      hemY: 196,
+      hemCtrl: 210,
+      waistY: 100,
+      waistL: 72,
+      waistR: 128,
     ),
     Silhouette.tiered: _Shape(
       Path()
@@ -121,8 +134,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(66, 68)
         ..lineTo(60, 32)
         ..close(),
-      hemL: 16, hemR: 184, hemY: 296, hemCtrl: 310,
-      waistY: 112, waistL: 68, waistR: 132,
+      hemL: 16,
+      hemR: 184,
+      hemY: 296,
+      hemCtrl: 310,
+      waistY: 112,
+      waistL: 68,
+      waistR: 132,
     ),
     Silhouette.bodycon: _Shape(
       Path()
@@ -141,7 +159,10 @@ class DressPainter extends CustomPainter {
         ..lineTo(76, 112)
         ..lineTo(68, 70)
         ..close(),
-      hemL: 64, hemR: 136, hemY: 240, hemCtrl: 252,
+      hemL: 64,
+      hemR: 136,
+      hemY: 240,
+      hemCtrl: 252,
     ),
     Silhouette.shirt: _Shape(
       Path()
@@ -160,8 +181,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(24, 170)
         ..lineTo(52, 32)
         ..close(),
-      hemL: 44, hemR: 156, hemY: 290, hemCtrl: 302,
-      waistY: 112, waistL: 66, waistR: 134,
+      hemL: 44,
+      hemR: 156,
+      hemY: 290,
+      hemCtrl: 302,
+      waistY: 112,
+      waistL: 66,
+      waistR: 134,
     ),
     Silhouette.aline: _Shape(
       Path()
@@ -176,8 +202,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(66, 68)
         ..lineTo(58, 32)
         ..close(),
-      hemL: 28, hemR: 172, hemY: 270, hemCtrl: 282,
-      waistY: 112, waistL: 68, waistR: 132,
+      hemL: 28,
+      hemR: 172,
+      hemY: 270,
+      hemCtrl: 282,
+      waistY: 112,
+      waistL: 68,
+      waistR: 132,
     ),
     Silhouette.sundress: _Shape(
       Path()
@@ -194,8 +225,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(74, 108)
         ..lineTo(70, 68)
         ..close(),
-      hemL: 38, hemR: 162, hemY: 252, hemCtrl: 264,
-      waistY: 108, waistL: 74, waistR: 126,
+      hemL: 38,
+      hemR: 162,
+      hemY: 252,
+      hemCtrl: 264,
+      waistY: 108,
+      waistL: 74,
+      waistR: 126,
     ),
     Silhouette.babydoll: _Shape(
       Path()
@@ -212,8 +248,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(54, 68)
         ..quadraticBezierTo(30, 46, 50, 28)
         ..close(),
-      hemL: 30, hemR: 170, hemY: 218, hemCtrl: 230,
-      waistY: 88, waistL: 68, waistR: 132,
+      hemL: 30,
+      hemR: 170,
+      hemY: 218,
+      hemCtrl: 230,
+      waistY: 88,
+      waistL: 68,
+      waistR: 132,
     ),
     Silhouette.pleated: _Shape(
       Path()
@@ -228,8 +269,13 @@ class DressPainter extends CustomPainter {
         ..lineTo(66, 68)
         ..lineTo(58, 32)
         ..close(),
-      hemL: 26, hemR: 174, hemY: 276, hemCtrl: 288,
-      waistY: 112, waistL: 68, waistR: 132,
+      hemL: 26,
+      hemR: 174,
+      hemY: 276,
+      hemCtrl: 288,
+      waistY: 112,
+      waistL: 68,
+      waistR: 132,
     ),
   };
 
@@ -274,7 +320,11 @@ class DressPainter extends CustomPainter {
       ..color = ink.withValues(alpha: 0.8);
 
     if (shape.waistY != null) {
-      canvas.drawLine(Offset(shape.waistL, shape.waistY!), Offset(shape.waistR, shape.waistY!), fine);
+      canvas.drawLine(
+        Offset(shape.waistL, shape.waistY!),
+        Offset(shape.waistR, shape.waistY!),
+        fine,
+      );
     }
     _paintDetails(canvas, product.shape, ink, fine);
 
@@ -283,7 +333,12 @@ class DressPainter extends CustomPainter {
       canvas,
       Path()
         ..moveTo(shape.hemL + 4, shape.hemY - 8)
-        ..quadraticBezierTo(100, shape.hemCtrl - 8, shape.hemR - 4, shape.hemY - 8),
+        ..quadraticBezierTo(
+          100,
+          shape.hemCtrl - 8,
+          shape.hemR - 4,
+          shape.hemY - 8,
+        ),
       fine,
       3,
       4,
@@ -307,11 +362,19 @@ class DressPainter extends CustomPainter {
     // A chrome wire hanger: a swivel hook curled round the rail, a neck and
     // two sloping shoulder arms. Silver is faked with three stacked strokes
     // (dark edge, mid metal, bright highlight).
-    const hook = Offset(100, -14); // the rail runs through the middle of the hook
+    const hook = Offset(
+      100,
+      -14,
+    ); // the rail runs through the middle of the hook
     final wire = Path()
       ..moveTo(100, 7)
       ..lineTo(100, hook.dy + 8)
-      ..arcTo(Rect.fromCircle(center: hook, radius: 8), math.pi / 2, math.pi * 1.62, false)
+      ..arcTo(
+        Rect.fromCircle(center: hook, radius: 8),
+        math.pi / 2,
+        math.pi * 1.62,
+        false,
+      )
       ..moveTo(100, 7)
       ..quadraticBezierTo(78, 9, 50, 29)
       ..moveTo(100, 7)
@@ -339,7 +402,12 @@ class DressPainter extends CustomPainter {
       RRect.fromRectAndRadius(collar, const Radius.circular(2)),
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFF6A7078), Color(0xFFF2F5F8), Color(0xFF8E959D), Color(0xFF50565E)],
+          colors: [
+            Color(0xFF6A7078),
+            Color(0xFFF2F5F8),
+            Color(0xFF8E959D),
+            Color(0xFF50565E),
+          ],
           stops: [0, 0.35, 0.7, 1],
         ).createShader(collar),
     );
@@ -430,7 +498,11 @@ class DressPainter extends CustomPainter {
       case Pattern.dots:
         for (var r = 0; r < 22; r++) {
           for (var col = 0; col < 14; col++) {
-            c.drawCircle(Offset(6 + col * 16.0 + (r.isOdd ? 8 : 0), 30 + r * 14.0), 2.4, fill);
+            c.drawCircle(
+              Offset(6 + col * 16.0 + (r.isOdd ? 8 : 0), 30 + r * 14.0),
+              2.4,
+              fill,
+            );
           }
         }
       case Pattern.stripes:
@@ -449,10 +521,17 @@ class DressPainter extends CustomPainter {
         final centre = Paint()..color = bg;
         for (var r = 0; r < 15; r++) {
           for (var col = 0; col < 7; col++) {
-            final o = Offset(14 + col * 30.0 + (r.isOdd ? 15 : 0), 34 + r * 20.0);
+            final o = Offset(
+              14 + col * 30.0 + (r.isOdd ? 15 : 0),
+              34 + r * 20.0,
+            );
             for (var k = 0; k < 5; k++) {
               final a = k * 2 * math.pi / 5 - math.pi / 2;
-              c.drawCircle(o + Offset(math.cos(a), math.sin(a)) * 3.6, 2.5, fill);
+              c.drawCircle(
+                o + Offset(math.cos(a), math.sin(a)) * 3.6,
+                2.5,
+                fill,
+              );
             }
             c.drawCircle(o, 1.6, centre);
           }
@@ -472,7 +551,11 @@ class DressPainter extends CustomPainter {
           ..color = ink.withValues(alpha: 0.5);
         for (var i = 0; i <= 14; i++) {
           final t = i / 14;
-          c.drawLine(Offset(68 + 64 * t, 112), Offset(26 + 148 * t, 282), pleat);
+          c.drawLine(
+            Offset(68 + 64 * t, 112),
+            Offset(26 + 148 * t, 282),
+            pleat,
+          );
         }
     }
   }
@@ -486,9 +569,9 @@ class DressPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(DressPainter old) => old.product.id != product.id || old.hanger != hanger;
+  bool shouldRepaint(DressPainter old) =>
+      old.product.id != product.id || old.hanger != hanger;
 }
-
 
 /// Finds real dress photos bundled in `assets/dresses/`. A file named after a
 /// product id (`noir-slip.png`, `bloom-wrap.jpg`, …) automatically replaces
@@ -508,7 +591,10 @@ class DressImages {
         if (!asset.startsWith(folder)) continue;
         final file = Uri.decodeComponent(asset.substring(folder.length));
         final dot = file.lastIndexOf('.');
-        if (dot <= 0 || !_types.contains(file.substring(dot + 1).toLowerCase())) continue;
+        if (dot <= 0 ||
+            !_types.contains(file.substring(dot + 1).toLowerCase())) {
+          continue;
+        }
         _byId[file.substring(0, dot).toLowerCase()] = asset;
       }
     } catch (_) {
@@ -566,7 +652,10 @@ class DressRaster {
       final path = DressImages.of(p);
       if (path != null) {
         final data = await rootBundle.load(path);
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: 640);
+        final codec = await ui.instantiateImageCodec(
+          data.buffer.asUint8List(),
+          targetWidth: 640,
+        );
         final frame = await codec.getNextFrame();
         codec.dispose();
         return frame.image;
@@ -602,7 +691,13 @@ class Wind extends ChangeNotifier {
 /// exists for the product, otherwise the drawn dress. Pass [wind] (with
 /// [hanger]) to make it hang loose and flow instead of staying rigid.
 class DressView extends StatelessWidget {
-  const DressView(this.product, {super.key, this.hanger = true, this.wind, this.light = false});
+  const DressView(
+    this.product, {
+    super.key,
+    this.hanger = true,
+    this.wind,
+    this.light = false,
+  });
 
   final Product product;
   final bool hanger;
@@ -616,14 +711,23 @@ class DressView extends StatelessWidget {
   Widget build(BuildContext context) {
     final photo = DressImages.of(product);
     final still = photo == null
-        ? CustomPaint(painter: DressPainter(product, hanger: hanger), isComplex: true)
+        ? CustomPaint(
+            painter: DressPainter(product, hanger: hanger),
+            isComplex: true,
+          )
         : _Photo(asset: photo, product: product, hanger: hanger, light: light);
 
     return RepaintBoundary(
       child: AspectRatio(
         aspectRatio: DressPainter.aspect(hanger),
         child: (wind != null && hanger)
-            ? _FlowDress(product: product, wind: wind!, photo: photo != null, light: light, fallback: still)
+            ? _FlowDress(
+                product: product,
+                wind: wind!,
+                photo: photo != null,
+                light: light,
+                fallback: still,
+              )
             : still,
       ),
     );
@@ -634,7 +738,8 @@ class _HangerPainter extends CustomPainter {
   const _HangerPainter();
 
   @override
-  void paint(Canvas canvas, Size size) => DressPainter.paintHanger(canvas, size);
+  void paint(Canvas canvas, Size size) =>
+      DressPainter.paintHanger(canvas, size);
 
   @override
   bool shouldRepaint(_HangerPainter old) => false;
@@ -642,7 +747,12 @@ class _HangerPainter extends CustomPainter {
 
 /// A still photo, hanging from the drawn hanger (the photo covers the arms).
 class _Photo extends StatelessWidget {
-  const _Photo({required this.asset, required this.product, required this.hanger, required this.light});
+  const _Photo({
+    required this.asset,
+    required this.product,
+    required this.hanger,
+    required this.light,
+  });
 
   final String asset;
   final Product product;
@@ -652,52 +762,60 @@ class _Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return LayoutBuilder(builder: (context, c) {
-      final top = hanger ? c.maxHeight * (52 / 350) : 0.0;
-      final bottom = hanger ? c.maxHeight * (10 / 350) : 0.0;
-      return Stack(
-        children: [
-          if (hanger) const Positioned.fill(child: CustomPaint(painter: _HangerPainter())),
-          if (light)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: top + 4,
-              bottom: bottom - 4,
-              child: ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-                child: ColorFiltered(
-                  colorFilter: const ColorFilter.mode(Color(0x4D000000), BlendMode.srcIn),
-                  child: Image.asset(
-                    asset,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.topCenter,
-                    gaplessPlayback: true,
-                    cacheWidth: (c.maxWidth * dpr).round().clamp(64, 1600),
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final top = hanger ? c.maxHeight * (52 / 350) : 0.0;
+        final bottom = hanger ? c.maxHeight * (10 / 350) : 0.0;
+        return Stack(
+          children: [
+            if (hanger)
+              const Positioned.fill(
+                child: CustomPaint(painter: _HangerPainter()),
+              ),
+            if (light)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: top + 4,
+                bottom: bottom - 4,
+                child: ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                  child: ColorFiltered(
+                    colorFilter: const ColorFilter.mode(
+                      Color(0x4D000000),
+                      BlendMode.srcIn,
+                    ),
+                    child: Image.asset(
+                      asset,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.topCenter,
+                      gaplessPlayback: true,
+                      cacheWidth: (c.maxWidth * dpr).round().clamp(64, 1600),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: top,
+              bottom: bottom,
+              child: Image.asset(
+                asset,
+                fit: BoxFit.contain,
+                alignment: Alignment.topCenter,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+                cacheWidth: (c.maxWidth * dpr).round().clamp(64, 1600),
+                semanticLabel: product.name,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: top,
-            bottom: bottom,
-            child: Image.asset(
-              asset,
-              fit: BoxFit.contain,
-              alignment: Alignment.topCenter,
-              filterQuality: FilterQuality.medium,
-              gaplessPlayback: true,
-              cacheWidth: (c.maxWidth * dpr).round().clamp(64, 1600),
-              semanticLabel: product.name,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            ),
-          ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -830,9 +948,15 @@ class _FlowPainter extends CustomPainter {
         final bx = dest.left + u * dest.width;
         final by = dest.top + v * dest.height;
 
-        final wave = (math.sin(ph + v * 6 + u * 2.6) + 0.5 * math.sin(ph * 0.6 + v * 3.1 - u * 1.8)) * amp * e;
-        final billow = 1 + math.sin(ph * 0.8 + v * 4 + 1.3) * (0.012 + 0.035 * gust) * e;
-        final lift = (0.5 + 0.5 * math.sin(ph * 1.1 + u * 5)) * amp * 0.35 * e * v;
+        final wave =
+            (math.sin(ph + v * 6 + u * 2.6) +
+                0.5 * math.sin(ph * 0.6 + v * 3.1 - u * 1.8)) *
+            amp *
+            e;
+        final billow =
+            1 + math.sin(ph * 0.8 + v * 4 + 1.3) * (0.012 + 0.035 * gust) * e;
+        final lift =
+            (0.5 + 0.5 * math.sin(ph * 1.1 + u * 5)) * amp * 0.35 * e * v;
 
         pos[n] = cx + (bx - cx) * billow + shear * e + wave;
         pos[n + 1] = by - lift;
@@ -857,7 +981,10 @@ class _FlowPainter extends CustomPainter {
         BlendMode.srcOver,
         Paint()
           ..shader = shader
-          ..colorFilter = const ColorFilter.mode(Color(0x4D000000), BlendMode.srcIn)
+          ..colorFilter = const ColorFilter.mode(
+            Color(0x4D000000),
+            BlendMode.srcIn,
+          )
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
       canvas.restore();
@@ -868,12 +995,21 @@ class _FlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlowPainter old) =>
-      old.image != image || old.shader != shader || old.photo != photo || old.light != light || old.phase != phase;
+      old.image != image ||
+      old.shader != shader ||
+      old.photo != photo ||
+      old.light != light ||
+      old.phase != phase;
 }
 
 /// Rotates [child] around the hanger ring, like a dress swaying on a rail.
 class RingSwing extends StatelessWidget {
-  const RingSwing({super.key, required this.width, required this.degrees, required this.child});
+  const RingSwing({
+    super.key,
+    required this.width,
+    required this.degrees,
+    required this.child,
+  });
 
   final double width;
   final double degrees;
@@ -901,7 +1037,8 @@ class SwayingDress extends StatefulWidget {
   State<SwayingDress> createState() => _SwayingDressState();
 }
 
-class _SwayingDressState extends State<SwayingDress> with SingleTickerProviderStateMixin {
+class _SwayingDressState extends State<SwayingDress>
+    with SingleTickerProviderStateMixin {
   final Wind _wind = Wind();
   late final Ticker _ticker;
 
@@ -933,11 +1070,18 @@ class _SwayingDressState extends State<SwayingDress> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final dress = SizedBox(width: widget.width, child: DressView(widget.product, wind: _wind));
+    final dress = SizedBox(
+      width: widget.width,
+      child: DressView(widget.product, wind: _wind),
+    );
     return AnimatedBuilder(
       animation: _wind,
       child: dress,
-      builder: (context, child) => RingSwing(width: widget.width, degrees: _wind.sway * 0.6, child: child!),
+      builder: (context, child) => RingSwing(
+        width: widget.width,
+        degrees: _wind.sway * 0.6,
+        child: child!,
+      ),
     );
   }
 }

@@ -10,7 +10,10 @@ import '../data/shops.dart';
 /// shown, so it can be dialled from anywhere.
 Future<void> callShop(BuildContext context, Shop shop) async {
   final messenger = ScaffoldMessenger.of(context);
-  final mobile = !kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+  final mobile =
+      !kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
   var opened = false;
   if (mobile) {
     try {
@@ -26,7 +29,9 @@ Future<void> callShop(BuildContext context, Shop shop) async {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text('CALL ${shop.name} ON ${shop.phone} — NUMBER COPIED'.toUpperCase()),
+        content: Text(
+          'CALL ${shop.name} ON ${shop.phone} — NUMBER COPIED'.toUpperCase(),
+        ),
         duration: const Duration(seconds: 5),
       ),
     );
