@@ -25,14 +25,17 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  void _pick(Product p, [Offset? origin, VoidCallback? onClosing]) =>
-      showProductSheet(
-        context,
-        p,
-        origin: origin,
-        onViewBag: () => goTo(context, Routes.bag),
-        onClosing: onClosing,
-      );
+  void _pick(
+    Product p, [
+    Offset? origin,
+    Offset? Function(Product)? onClosing,
+  ]) => showProductSheet(
+    context,
+    p,
+    origin: origin,
+    onViewBag: () => goTo(context, Routes.bag),
+    onClosing: onClosing,
+  );
 
   @override
   Widget build(BuildContext context) {

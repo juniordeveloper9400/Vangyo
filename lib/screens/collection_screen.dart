@@ -21,14 +21,17 @@ class CollectionScreen extends StatefulWidget {
 class _CollectionScreenState extends State<CollectionScreen> {
   DressFilter _f = DressFilter.none;
 
-  void _pick(Product p, [Offset? origin, VoidCallback? onClosing]) =>
-      showProductSheet(
-        context,
-        p,
-        origin: origin,
-        onViewBag: () => goTo(context, Routes.bag),
-        onClosing: onClosing,
-      );
+  void _pick(
+    Product p, [
+    Offset? origin,
+    Offset? Function(Product)? onClosing,
+  ]) => showProductSheet(
+    context,
+    p,
+    origin: origin,
+    onViewBag: () => goTo(context, Routes.bag),
+    onClosing: onClosing,
+  );
 
   @override
   Widget build(BuildContext context) {

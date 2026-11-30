@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,15 +21,13 @@ Future<void> showProductSheet(
   Product product, {
   Offset? origin,
   VoidCallback? onViewBag,
-  VoidCallback? onClosing,
+
+  /// Called as the window starts closing, with the dress that is on show by
+  /// then (it may not be the one that was tapped). Returns where that dress
+  /// will hang on the banner, so the zoom-out can land on it.
+  Offset? Function(Product current)? onClosing,
 }) {
   final wide = MediaQuery.sizeOf(context).width >= 800;
-  var closingSent = false;
-  void closing() {
-    if (closingSent) return;
-    closingSent = true;
-    onClosing?.call();
-  }
 
   if (wide) {
     // No separate window: the page behind turns white while the dress you
@@ -40,12 +39,7 @@ Future<void> showProductSheet(
       barrierLabel: 'Close',
       barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 950),
-      transitionBuilder: (context, anim, _, child) {
-        if (anim.status == AnimationStatus.reverse) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => closing());
-        }
-        return child;
-      },
+      transitionBuilder: (context, anim, _, child) => child,
       pageBuilder: (context, anim, _) => Material(
         type: MaterialType.transparency,
         child: SizedBox.expand(
@@ -55,6 +49,7 @@ Future<void> showProductSheet(
             onViewBag: onViewBag,
             reveal: anim,
             origin: origin,
+            onClosing: onClosing,
           ),
         ),
       ),
@@ -66,9 +61,13 @@ Future<void> showProductSheet(
     useSafeArea: true,
     backgroundColor: kWhite,
     barrierColor: kBlack.withValues(alpha: 0.78),
-    builder: (_) =>
-        DressViewer(initial: product, wide: false, onViewBag: onViewBag),
-  ).whenComplete(closing);
+    builder: (_) => DressViewer(
+      initial: product,
+      wide: false,
+      onViewBag: onViewBag,
+      onClosing: onClosing,
+    ),
+  );
 }
 
 class DressViewer extends StatefulWidget {
@@ -79,6 +78,7 @@ class DressViewer extends StatefulWidget {
     this.onViewBag,
     this.reveal,
     this.origin,
+    this.onClosing,
   });
 
   final Product initial;
@@ -92,6 +92,9 @@ class DressViewer extends StatefulWidget {
   /// Where the dress hung on the banner: the zoom starts there.
   final Offset? origin;
 
+  /// See [showProductSheet].
+  final Offset? Function(Product current)? onClosing;
+
   @override
   State<DressViewer> createState() => _DressViewerState();
 }
@@ -100,6 +103,29 @@ class _DressViewerState extends State<DressViewer> {
   static final int _n = kProducts.length;
 
   // The pages repeat forever, so you can keep scrolling round the rail.
+  // Where the dress on show will hang on the banner (the zoom-out lands there).
+  late final ValueNotifier<Offset?> _origin = ValueNotifier(widget.origin);
+  bool _closingSent = false;
+
+  /// Tells the banner which dress is on show, so it can bring that one to the
+  /// front and the window can zoom out onto it.
+  void _closing() {
+    if (_closingSent) return;
+    _closingSent = true;
+    final o = widget.onClosing?.call(_product);
+    if (o != null) _origin.value = o;
+  }
+
+  void _revealStatus(AnimationStatus s) {
+    if (s == AnimationStatus.reverse) _closing();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.reveal?.addStatusListener(_revealStatus);
+  }
+
   late final int _start = _n * 500 + kProducts.indexOf(widget.initial);
   late int _abs = _start;
   late final PageController _pc = PageController(
@@ -129,6 +155,10 @@ class _DressViewerState extends State<DressViewer> {
 
   @override
   void dispose() {
+    widget.reveal?.removeStatusListener(_revealStatus);
+    // A bottom sheet has no close animation: tell the banner now.
+    if (widget.reveal == null) _closing();
+    _origin.dispose();
     _pc.dispose();
     super.dispose();
   }
@@ -192,7 +222,7 @@ class _DressViewerState extends State<DressViewer> {
       onJump: _jumpTo,
       onWheel: _onWheel,
       reveal: _reveal,
-      origin: widget.origin,
+      origin: _origin,
     );
 
     final details = AnimatedSwitcher(
@@ -344,7 +374,7 @@ class _Stage extends StatelessWidget {
   });
 
   final Animation<double> reveal;
-  final Offset? origin;
+  final ValueListenable<Offset?> origin;
 
   final bool thumbsOpen;
   final VoidCallback onThumbs;
@@ -361,7 +391,7 @@ class _Stage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: reveal,
+    animation: Listenable.merge([reveal, origin]),
     builder: (context, _) => _inner(context),
   );
 
@@ -383,8 +413,8 @@ class _Stage extends StatelessWidget {
           // The dress zooms in close from where it hung on the banner.
           final z = _seg(reveal, 0, 0.7, Curves.easeInOutCubic);
           final a = Offset(c.maxWidth / 2, top + w * 0.875);
-          final o = origin ?? a;
-          final s0 = origin == null ? 0.7 : 0.42;
+          final o = origin.value ?? a;
+          final s0 = origin.value == null ? 0.7 : 0.42;
           Widget zoomed(Widget child) => Transform.translate(
             offset: (o - a) * (1 - z),
             child: Transform.scale(

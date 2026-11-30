@@ -26,9 +26,14 @@ class HangingBanner extends StatefulWidget {
   /// Called with the dress and where it hangs on screen (the zoom window grows
   /// from, and shrinks back to, that point).
   ///
-  /// [release] is to be called when the window starts closing: the banner then
-  /// lets go of the chosen dress and packs the whole rail together again.
-  final void Function(Product product, Offset origin, VoidCallback release)
+  /// [onClosing] is to be called when the window starts closing, with the dress
+  /// that is on show by then. The banner brings that dress to the front and
+  /// centre, and returns where it will hang so the window can zoom out onto it.
+  final void Function(
+    Product product,
+    Offset origin,
+    Offset? Function(Product current) onClosing,
+  )
   onPick;
   final ScrollController? pageScroll;
 
@@ -186,12 +191,25 @@ class _HangingBannerState extends State<HangingBanner>
       // Already facing front: zoom into it. When the window starts to close the
       // dress turns back and the full rail packs together again.
       final box = context.findRenderObject() as RenderBox;
-      widget.onPick(p, box.localToGlobal(Offset(cx, _iw * 0.875)), () {
-        Future<void>.delayed(const Duration(milliseconds: 120), () {
-          if (!mounted) return;
+      widget.onPick(p, box.localToGlobal(Offset(cx, _iw * 0.875)), (current) {
+        if (!mounted) return null;
+        // The nearest copy of the dress now on show (the rail repeats).
+        final n = kProducts.length;
+        final base = _sel ?? ((_x + _vw / 2) / _side).floor();
+        var d = (kProducts.indexOf(current) - base) % n;
+        if (d > n / 2) d -= n;
+        final target = base + d;
+        _sel = target;
+        _speed = 0;
+        _centering = true;
+        // Once the window has gone, let the dress go: the full rail packs
+        // together again, still sitting where that dress is.
+        Future<void>.delayed(const Duration(milliseconds: 1500), () {
+          if (!mounted || _sel != target) return;
           _sel = null;
           _centering = false;
         });
+        return box.localToGlobal(Offset(_vw / 2, _iw * 0.875));
       });
     } else {
       _sel = j;
