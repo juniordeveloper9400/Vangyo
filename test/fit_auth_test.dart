@@ -63,14 +63,13 @@ void main() {
       expect(a.user!.name, 'Asha K');
       expect(a.user!.email, 'asha@example.com');
 
-      a.saveProfile(const Profile(heightCm: 160, weightKg: 55, skin: 3));
+      a.saveProfile(const Profile(heightCm: 160, weightKg: 55));
       a.signOut();
       expect(a.signedIn, isFalse);
       expect(a.signIn(email: 'asha@example.com', password: 'wrong'), isNotNull);
       expect(a.signedIn, isFalse);
       expect(a.signIn(email: 'ASHA@example.com', password: 'secret1'), isNull);
       expect(a.profile.heightCm, 160);
-      expect(a.profile.skin, 3);
       expect(a.profile.hasBody, isTrue);
     });
 
@@ -96,6 +95,18 @@ void main() {
         a.signUp(name: 'B', email: 'a@b.co', password: 'abcdef'),
         contains('already'),
       );
+    });
+
+    test('a new member is asked for her size once, and can skip', () {
+      final a = AuthModel(MemoryStore());
+      a.signUp(name: 'Asha', email: 'a@b.co', password: 'secret1');
+      expect(a.profile.shouldAsk, isTrue);
+      a.saveProfile(const Profile(skipped: true));
+      expect(a.profile.shouldAsk, isFalse);
+      expect(a.profile.hasBody, isFalse);
+      // A height that cannot be right is not accepted as a body.
+      expect(const Profile(heightCm: 20, weightKg: 55).hasBody, isFalse);
+      expect(const Profile(heightCm: 160, weightKg: 55).shouldAsk, isFalse);
     });
 
     test('a damaged store does not crash the app', () {

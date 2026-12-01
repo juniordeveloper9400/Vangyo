@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/auth.dart';
 import '../data/filters.dart';
 import '../data/products.dart';
 import '../data/shops.dart';
@@ -103,6 +104,19 @@ class _FilterPanelState extends State<FilterPanel> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                   children: [
+                    if (auth.profile.hasBody)
+                      _Group(
+                        title: 'For you',
+                        children: [
+                          _Opt(
+                            'Dresses that fit me',
+                            _f.fitsMe,
+                            () => setState(
+                              () => _f = _f.copyWith(fitsMe: !_f.fitsMe),
+                            ),
+                          ),
+                        ],
+                      ),
                     _Group(
                       title: 'Sort by',
                       children: [

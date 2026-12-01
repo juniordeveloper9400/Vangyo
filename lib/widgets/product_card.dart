@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../data/auth.dart';
 import '../data/bag.dart';
+import '../data/my_fit.dart';
 import '../data/products.dart';
 import '../data/wishlist.dart';
 import '../theme.dart';
@@ -85,6 +87,21 @@ class ProductCard extends StatelessWidget {
                                   inverted: active,
                                   outline: true,
                                 ),
+                              // The size that suits her, once we know it.
+                              ListenableBuilder(
+                                listenable: auth,
+                                builder: (_, _) {
+                                  final f = myFitFor(product);
+                                  if (f == null || !f.fits) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Tag(
+                                    compact ? f.size : 'FITS YOU · ${f.size}',
+                                    inverted: active,
+                                    outline: true,
+                                  );
+                                },
+                              ),
                             ],
                           ),
                         ),

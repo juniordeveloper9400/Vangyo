@@ -13,10 +13,10 @@ import '../widgets/call.dart';
 import '../widgets/common.dart';
 import '../widgets/dress.dart';
 import '../widgets/hanger.dart' show HangerRail;
+import '../widgets/fit_box.dart';
 import '../widgets/product_card.dart' show HeartButton, PriceLine, Tag;
 import '../widgets/product_strip.dart';
 import 'account_screen.dart' show requireSignIn;
-import 'fit_screen.dart';
 
 /// Opens a dress, full screen.
 ///
@@ -205,27 +205,20 @@ class _DressViewerState extends State<DressViewer> {
     _toTop();
   }
 
-  /// Add to cart: sign in first, then see how the dress fits, then add it.
+  /// Add to cart: she signs in first (and is asked her height and weight, with
+  /// a way to skip), then the dress goes in the cart.
   Future<void> _add() async {
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     final p = _product;
     final colour = _colourNow;
-    final wantedSize = _sizeNow;
+    final size = _sizeNow;
 
     final signedIn = await requireSignIn(
       context,
-      reason:
-          'Sign in to add ${p.name} to your cart. Then you can see how it fits you.',
+      reason: 'Sign in to add ${p.name} to your cart.',
     );
     if (!signedIn || !mounted) return;
-    final size = await showFitCheck(
-      context,
-      p,
-      size: wantedSize,
-      colour: colour,
-    );
-    if (size == null || !mounted) return;
 
     bag.add(p, size, colour);
     nav.pop();
@@ -1191,6 +1184,9 @@ class _Details extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
+          // Her fit: the size to take, and how it sits on her.
+          FitBox(product: p, size: size, onUseSize: onSize),
+          const SizedBox(height: 16),
           // Hold it: ring the shop and they set it aside.
           Container(
             width: double.infinity,

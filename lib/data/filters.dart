@@ -1,3 +1,4 @@
+import 'my_fit.dart';
 import 'products.dart';
 
 /// Price ranges in rupees.
@@ -31,6 +32,7 @@ class DressFilter {
     this.colours = const {},
     this.types = const {},
     this.prices = const {},
+    this.fitsMe = false,
     this.sort = SortBy.featured,
   });
 
@@ -41,6 +43,9 @@ class DressFilter {
   final Set<String> colours; // Product.toneLabel
   final Set<DressType> types;
   final Set<PriceBand> prices;
+
+  /// Only dresses that fit her (needs her height and weight).
+  final bool fitsMe;
   final SortBy sort;
 
   /// How many groups are filtering (sorting does not count).
@@ -49,7 +54,8 @@ class DressFilter {
       (sizes.isEmpty ? 0 : 1) +
       (colours.isEmpty ? 0 : 1) +
       (types.isEmpty ? 0 : 1) +
-      (prices.isEmpty ? 0 : 1);
+      (prices.isEmpty ? 0 : 1) +
+      (fitsMe ? 1 : 0);
 
   bool get isActive => activeCount > 0 || sort != SortBy.featured;
 
@@ -59,6 +65,7 @@ class DressFilter {
     Set<String>? colours,
     Set<DressType>? types,
     Set<PriceBand>? prices,
+    bool? fitsMe,
     SortBy? sort,
   }) => DressFilter(
     shops: shops ?? this.shops,
@@ -66,6 +73,7 @@ class DressFilter {
     colours: colours ?? this.colours,
     types: types ?? this.types,
     prices: prices ?? this.prices,
+    fitsMe: fitsMe ?? this.fitsMe,
     sort: sort ?? this.sort,
   );
 
@@ -74,7 +82,8 @@ class DressFilter {
       (sizes.isEmpty || p.sizes.any(sizes.contains)) &&
       (colours.isEmpty || colours.contains(p.toneLabel)) &&
       (types.isEmpty || types.contains(p.type)) &&
-      (prices.isEmpty || prices.any((b) => b.has(p.price)));
+      (prices.isEmpty || prices.any((b) => b.has(p.price))) &&
+      (!fitsMe || (myFitFor(p)?.fits ?? false));
 
   /// The dresses that pass the filter, in the chosen order.
   List<Product> apply(List<Product> all) {

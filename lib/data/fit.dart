@@ -8,24 +8,6 @@ import 'products.dart';
 /// The size chart and the garment lengths below are GENERIC PLACEHOLDERS. When a
 /// shop gives its own chart, put it in [kSizeChart] / [garmentOf].
 
-/// Skin tones the shopper can pick for the body in the fit preview.
-class SkinTone {
-  const SkinTone(this.name, this.argb);
-  final String name;
-  final int argb;
-}
-
-const List<SkinTone> kSkinTones = [
-  SkinTone('Fair', 0xFFF6DCCB),
-  SkinTone('Light', 0xFFEBC4A4),
-  SkinTone('Wheatish', 0xFFD9A57E),
-  SkinTone('Medium', 0xFFC08A5E),
-  SkinTone('Tan', 0xFFA06F47),
-  SkinTone('Brown', 0xFF80522F),
-  SkinTone('Deep', 0xFF5F3A21),
-  SkinTone('Espresso', 0xFF3F2616),
-];
-
 /// Body measurements (cm) each size is made for.
 class SizeRow {
   const SizeRow(this.bust, this.waist, this.hip);

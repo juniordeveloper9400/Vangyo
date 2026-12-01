@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../data/auth.dart';
 import '../data/filters.dart';
+import '../data/my_fit.dart';
 import '../data/products.dart';
 import '../data/shops.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/product_card.dart';
+import 'account_screen.dart';
 import 'filter_panel.dart';
 import 'product_sheet.dart';
 import 'site_page.dart';
@@ -14,12 +17,24 @@ import 'site_page.dart';
 class CollectionScreen extends StatefulWidget {
   const CollectionScreen({super.key});
 
+  /// Set by the home page so the collection opens showing what fits her.
+  static bool openWithFitsMe = false;
+
+  static bool takeFitsMe() {
+    final v = openWithFitsMe;
+    openWithFitsMe = false;
+    return v;
+  }
+
   @override
   State<CollectionScreen> createState() => _CollectionScreenState();
 }
 
 class _CollectionScreenState extends State<CollectionScreen> {
-  DressFilter _f = DressFilter.none;
+  // Opened from "dresses that fit you" on the home page: start with that on.
+  DressFilter _f = CollectionScreen.takeFitsMe()
+      ? const DressFilter(fitsMe: true)
+      : DressFilter.none;
 
   void _pick(
     Product p, [
@@ -34,10 +49,17 @@ class _CollectionScreenState extends State<CollectionScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: auth, builder: (context, _) => _page(context));
+
+  Widget _page(BuildContext context) {
     final gut = gutterOf(context);
     final width = MediaQuery.sizeOf(context).width;
-    final products = _f.apply(kProducts);
+    // Without her size there is nothing to match, so the "fits me" filter waits.
+    final f = !auth.profile.hasBody && _f.fitsMe
+        ? _f.copyWith(fitsMe: false)
+        : _f;
+    final products = f.apply(kProducts);
 
     // Two dresses to a row, in a column that does not stretch on wide screens.
     final gridPad = ((width - 1000) / 2).clamp(gut, double.infinity);
@@ -120,6 +142,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
       (t.label, () => _f.copyWith(types: {..._f.types}..remove(t))),
     for (final b in _f.prices)
       (b.label, () => _f.copyWith(prices: {..._f.prices}..remove(b))),
+    if (_f.fitsMe) ('Fits me', () => _f.copyWith(fitsMe: false)),
   ];
 
   Widget _collectionHeader(
@@ -170,7 +193,28 @@ class _CollectionScreenState extends State<CollectionScreen> {
                     ),
                   ],
                 ),
-                _FilterButton(count: _f.activeCount, onTap: _openFilters),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (auth.signedIn) ...[
+                      _FitsMeButton(
+                        on: _f.fitsMe && auth.profile.hasBody,
+                        count: dressesThatFit(kProducts).length,
+                        onTap: () async {
+                          if (!auth.profile.hasBody) {
+                            await showMeasureDialog(context, canSkip: false);
+                            return;
+                          }
+                          setState(
+                            () => _f = _f.copyWith(fitsMe: !_f.fitsMe),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    _FilterButton(count: _f.activeCount, onTap: _openFilters),
+                  ],
+                ),
               ],
             ),
           ),
@@ -311,6 +355,50 @@ class _ActiveChip extends StatelessWidget {
           style: mono(color: active ? kWhite : kBlack),
         ),
       ),
+    );
+  }
+}
+
+/// "Fits me": shows only the dresses that suit her height and weight. Asks for
+/// them first if she has not added them.
+class _FitsMeButton extends StatelessWidget {
+  const _FitsMeButton({
+    required this.on,
+    required this.count,
+    required this.onTap,
+  });
+
+  final bool on;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final known = auth.profile.hasBody;
+    return Hoverable(
+      onTap: onTap,
+      semanticLabel: known
+          ? (on ? 'Show all dresses' : 'Show only dresses that fit me')
+          : 'Add my height and weight',
+      builder: (_, active) {
+        final dark = on ^ active;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            color: dark ? kBlack : kWhite,
+            border: Border.all(color: kBlack),
+          ),
+          child: Text(
+            known ? 'FITS ME · $count' : 'ADD MY SIZE',
+            style: mono(
+              size: 13,
+              weight: FontWeight.w700,
+              color: dark ? kWhite : kBlack,
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/auth.dart';
-import '../data/fit.dart';
-import '../data/products.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'fit_screen.dart';
 
 /// A square, black-and-white text field.
 InputDecoration vInput(String label, {String? hint, Widget? suffix}) =>
@@ -45,8 +43,8 @@ Future<void> showAuthDialog(
   BuildContext context, {
   String? reason,
   bool createFirst = false,
-}) {
-  return showGeneralDialog<void>(
+}) async {
+  await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
@@ -60,6 +58,10 @@ Future<void> showAuthDialog(
       child: _AuthCard(reason: reason, createFirst: createFirst),
     ),
   );
+  // Just signed in and we do not know her size yet: ask, with a way to skip.
+  if (auth.signedIn && auth.profile.shouldAsk && context.mounted) {
+    await showMeasureDialog(context);
+  }
 }
 
 /// A card in the middle of the screen: white, square, with a black border.
@@ -326,43 +328,35 @@ class _AccountCard extends StatelessWidget {
               Text(u.email, style: const TextStyle(color: kMute, fontSize: 14)),
               const SizedBox(height: 22),
               Container(
+                width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: kSoft,
                   border: Border.all(color: kBlack),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Face(p),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'MY FIT DETAILS',
-                            style: mono(size: 11, weight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            p.hasBody
-                                ? '${p.heightCm!.round()} cm · ${p.weightKg!.round()} kg · ${kSkinTones[p.skin].name}'
-                                    .toUpperCase()
-                                : 'NOT ADDED YET',
-                            style: mono(size: 11, color: kMute, spacing: 0.06),
-                          ),
-                        ],
-                      ),
+                    Text(
+                      'MY SIZE',
+                      style: mono(size: 11, weight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      p.hasBody
+                          ? '${p.heightCm!.round()} CM · ${p.weightKg!.round()} KG'
+                          : 'NOT ADDED YET',
+                      style: mono(size: 11, color: kMute, spacing: 0.06),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 14),
               VButton(
-                label: p.hasBody ? 'Edit my fit details' : 'Add my fit details',
+                label: p.hasBody ? 'Change height & weight' : 'Add height & weight',
                 onTap: () {
                   Navigator.of(context).pop();
-                  showFitCheck(context, kProducts.first, addToCart: false);
+                  showMeasureDialog(context, canSkip: false);
                 },
               ),
               const SizedBox(height: 10),
@@ -382,26 +376,192 @@ class _AccountCard extends StatelessWidget {
   }
 }
 
-/// The shopper's selfie in a circle, or their initial.
-class _Face extends StatelessWidget {
-  const _Face(this.profile);
 
-  final Profile profile;
+// ───────── Height and weight ─────────
+
+/// Asks for her height and weight, so dresses can be matched to her. With
+/// [canSkip] there is a "Skip for now" that she is not asked again after.
+/// Resolves to true if she saved her details.
+Future<bool> showMeasureDialog(
+  BuildContext context, {
+  bool canSkip = true,
+}) async {
+  final saved = await showGeneralDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close',
+    barrierColor: const Color(0x99000000),
+    transitionDuration: const Duration(milliseconds: 180),
+    transitionBuilder: (context, anim, _, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+      child: child,
+    ),
+    pageBuilder: (context, _, _) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: _MeasureCard(canSkip: canSkip),
+      ),
+    ),
+  );
+  // Closing it any other way counts as skipping, so she is not nagged.
+  if (saved == null && canSkip && auth.signedIn && auth.profile.shouldAsk) {
+    auth.saveProfile(const Profile(skipped: true));
+  }
+  return saved ?? false;
+}
+
+class _MeasureCard extends StatefulWidget {
+  const _MeasureCard({required this.canSkip});
+
+  final bool canSkip;
+
+  @override
+  State<_MeasureCard> createState() => _MeasureCardState();
+}
+
+class _MeasureCardState extends State<_MeasureCard> {
+  late final TextEditingController _h = TextEditingController(
+    text: _num(auth.profile.heightCm),
+  );
+  late final TextEditingController _w = TextEditingController(
+    text: _num(auth.profile.weightKg),
+  );
+  bool _tried = false;
+
+  static String _num(double? v) =>
+      v == null ? '' : (v == v.roundToDouble() ? '${v.round()}' : '$v');
+
+  @override
+  void dispose() {
+    _h.dispose();
+    _w.dispose();
+    super.dispose();
+  }
+
+  double? _parse(TextEditingController c) =>
+      double.tryParse(c.text.trim().replaceAll(',', '.'));
+
+  String? _hErr() {
+    final v = _parse(_h);
+    if (v == null) return _tried ? 'Add your height' : null;
+    return v < 120 || v > 210 ? 'Between 120 and 210 cm' : null;
+  }
+
+  String? _wErr() {
+    final v = _parse(_w);
+    if (v == null) return _tried ? 'Add your weight' : null;
+    return v < 30 || v > 180 ? 'Between 30 and 180 kg' : null;
+  }
+
+  void _save() {
+    setState(() => _tried = true);
+    if (_hErr() != null || _wErr() != null) return;
+    auth.saveProfile(Profile(heightCm: _parse(_h), weightKg: _parse(_w)));
+    Navigator.of(context).pop(true);
+  }
+
+  void _skip() {
+    auth.saveProfile(
+      Profile(
+        heightCm: auth.profile.heightCm,
+        weightKg: auth.profile.weightKg,
+        skipped: true,
+      ),
+    );
+    Navigator.of(context).pop(false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: kWhite,
-        border: Border.all(color: kBlack),
+    final digits = FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'));
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('YOUR SIZE', style: mono(weight: FontWeight.w700)),
+              if (!widget.canSkip)
+                Hoverable(
+                  onTap: () => Navigator.of(context).pop(false),
+                  semanticLabel: 'Close',
+                  builder: (_, active) => Text(
+                    'CLOSE ✕',
+                    style: mono(weight: FontWeight.w600).copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationThickness: active ? 2 : 1,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text('WHAT FITS YOU?', style: display(36, spacing: -0.04)),
+          const SizedBox(height: 10),
+          const Text(
+            'Tell us your height and weight and we will show the dresses that fit you, and the size to take. Only you can see this.',
+            style: TextStyle(color: kMute, fontSize: 14, height: 1.45),
+          ),
+          const SizedBox(height: 22),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _h,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [digits],
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() {}),
+                  decoration: vInput('Height (cm)', hint: 'e.g. 162').copyWith(
+                    errorText: _hErr(),
+                    errorStyle: mono(size: 10, color: kBlack),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _w,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [digits],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _save(),
+                  onChanged: (_) => setState(() {}),
+                  decoration: vInput('Weight (kg)', hint: 'e.g. 56').copyWith(
+                    errorText: _wErr(),
+                    errorStyle: mono(size: 10, color: kBlack),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          VButton(label: 'Save', onTap: _save),
+          if (widget.canSkip) ...[
+            const SizedBox(height: 16),
+            Center(
+              child: Hoverable(
+                onTap: _skip,
+                semanticLabel: 'Skip for now',
+                builder: (_, active) => Text(
+                  'SKIP FOR NOW',
+                  style: mono(weight: FontWeight.w600).copyWith(
+                    decoration: TextDecoration.underline,
+                    decorationThickness: active ? 2 : 1,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: profile.selfie != null
-          ? Image.memory(profile.selfie!, fit: BoxFit.cover)
-          : Icon(Icons.person_outline, color: kBlack, size: 28),
     );
   }
 }

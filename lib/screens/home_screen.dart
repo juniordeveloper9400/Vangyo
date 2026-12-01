@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../data/auth.dart';
+import '../data/my_fit.dart';
 import '../data/products.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hanging_banner.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_strip.dart';
+import 'account_screen.dart';
+import 'collection_screen.dart';
 import 'product_sheet.dart';
 import 'site_page.dart';
 
@@ -21,12 +25,14 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scroll = ScrollController();
   final ScrollController _offerScroll = ScrollController();
   final ScrollController _trendScroll = ScrollController();
+  final ScrollController _fitScroll = ScrollController();
 
   @override
   void dispose() {
     _scroll.dispose();
     _offerScroll.dispose();
     _trendScroll.dispose();
+    _fitScroll.dispose();
     super.dispose();
   }
 
@@ -144,12 +150,121 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverToBoxAdapter(
           child: SizedBox(height: (width * 0.08).clamp(48.0, 110.0)),
         ),
+        SliverToBoxAdapter(
+          child: ListenableBuilder(
+            listenable: auth,
+            builder: (context, _) => _forYou(context, gut, width, gridPad),
+          ),
+        ),
         if (kOffers.isNotEmpty)
           SliverToBoxAdapter(child: _offers(context, gut, width)),
         if (kTrending.isNotEmpty)
           SliverToBoxAdapter(child: _trending(context, gut, width)),
         SliverToBoxAdapter(child: _aboutTeaser(context, gut, width)),
       ],
+    );
+  }
+
+  /// The dresses that fit her, or a nudge to tell us her height and weight.
+  Widget _forYou(
+    BuildContext context,
+    double gut,
+    double width,
+    double gridPad,
+  ) {
+    final pad = (width * 0.07).clamp(48.0, 100.0);
+    final fits = dressesThatFit(kProducts);
+
+    if (!auth.profile.hasBody) {
+      // We do not know her size yet: a quiet prompt, not a wall.
+      final signedIn = auth.signedIn;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(gridPad, 0, gridPad, pad),
+        child: Reveal(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: kSoft,
+              border: Border.all(color: kBlack),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 16,
+              spacing: 20,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'FIND DRESSES THAT FIT YOU',
+                        style: display(26, spacing: -0.03),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        signedIn
+                            ? 'Add your height and weight and we will pick the dresses and sizes that suit you.'
+                            : 'Sign in and add your height and weight, and we will pick the dresses and sizes that suit you.',
+                        style: const TextStyle(
+                          color: kMute,
+                          fontSize: 14,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                VButton(
+                  label: signedIn ? 'Add height & weight' : 'Sign in',
+                  expand: false,
+                  onTap: () => signedIn
+                      ? showMeasureDialog(context, canSkip: false)
+                      : showAuthDialog(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (fits.isEmpty) return SizedBox(height: pad / 2);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: gut),
+            child: Reveal(
+              child: SectionHead(
+                kicker:
+                    'FOR YOU — ${fits.length} ${fits.length == 1 ? 'DRESS FITS' : 'DRESSES FIT'} YOUR HEIGHT AND WEIGHT',
+                title: 'FITS\nYOU',
+                scroll: _fitScroll,
+                action: VButton(
+                  label: 'See them all',
+                  expand: false,
+                  onTap: () {
+                    CollectionScreen.openWithFitsMe = true;
+                    goTo(context, Routes.collection);
+                  },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+          ProductStrip(
+            products: fits,
+            padding: gut,
+            controller: _fitScroll,
+            onPick: _pick,
+          ),
+        ],
+      ),
     );
   }
 

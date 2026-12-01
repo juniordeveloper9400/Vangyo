@@ -7,23 +7,15 @@ import 'package:flutter/foundation.dart';
 import 'fit.dart';
 import 'store.dart';
 
-/// What the shopper tells us so the dress can be shown on them.
+/// What she tells us so dresses can be matched to her: her height and weight.
 class Profile {
-  const Profile({
-    this.heightCm,
-    this.weightKg,
-    this.skin = 2,
-    this.selfie,
-  });
+  const Profile({this.heightCm, this.weightKg, this.skipped = false});
 
   final double? heightCm;
   final double? weightKg;
 
-  /// Index into [kSkinTones].
-  final int skin;
-
-  /// The selfie, as a small square PNG. Kept on this device only.
-  final Uint8List? selfie;
+  /// She was asked and chose to skip, so do not ask again.
+  final bool skipped;
 
   bool get hasBody =>
       heightCm != null &&
@@ -36,32 +28,15 @@ class Profile {
   BodyEstimate? get body =>
       hasBody ? BodyEstimate.from(heightCm!, weightKg!) : null;
 
-  Profile copyWith({
-    double? heightCm,
-    double? weightKg,
-    int? skin,
-    Uint8List? selfie,
-    bool clearSelfie = false,
-    bool clearBody = false,
-  }) => Profile(
-    heightCm: clearBody ? null : (heightCm ?? this.heightCm),
-    weightKg: clearBody ? null : (weightKg ?? this.weightKg),
-    skin: skin ?? this.skin,
-    selfie: clearSelfie ? null : (selfie ?? this.selfie),
-  );
+  /// Whether to ask for her height and weight now.
+  bool get shouldAsk => !hasBody && !skipped;
 
-  Map<String, Object?> toJson() => {
-    'h': heightCm,
-    'w': weightKg,
-    's': skin,
-    'p': selfie == null ? null : base64Encode(selfie!),
-  };
+  Map<String, Object?> toJson() => {'h': heightCm, 'w': weightKg, 'k': skipped};
 
   factory Profile.fromJson(Map<String, Object?> j) => Profile(
     heightCm: (j['h'] as num?)?.toDouble(),
     weightKg: (j['w'] as num?)?.toDouble(),
-    skin: ((j['s'] as num?)?.toInt() ?? 2).clamp(0, kSkinTones.length - 1),
-    selfie: j['p'] is String ? base64Decode(j['p'] as String) : null,
+    skipped: j['k'] == true,
   );
 }
 
