@@ -10,6 +10,7 @@ import '../data/products.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'dress.dart';
+import 'hanger.dart';
 
 /// The hero banner: dresses hanging on a rail that scrolls forever.
 ///
@@ -280,9 +281,10 @@ class _HangingBannerState extends State<HangingBanner>
                       Positioned(
                         left: 0,
                         right: 0,
-                        top: _iw * DressPainter.ringY - 1.5,
-                        height: 3,
-                        child: const ColoredBox(color: kBlack),
+                        top:
+                            _iw * DressPainter.ringY -
+                            HangerRail.heightFor(_iw / 200) / 2,
+                        child: HangerRail(scale: _iw / 200),
                       ),
                       Positioned.fill(
                         child: ValueListenableBuilder<int>(

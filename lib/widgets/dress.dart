@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 
 import '../data/products.dart';
 import '../theme.dart';
+import 'dress_profile.dart';
 import 'hanger.dart';
 
 /// Geometry of one dress silhouette, in the painter's 200-wide space.
@@ -563,6 +564,12 @@ class DressRaster {
   // hanger can sit exactly inside it.
   static final Map<String, HangerFit> _fits = {};
 
+  static final Map<String, DressProfile> _profiles = {};
+
+  /// The shape of the dress photo (null until it has loaded, or for dresses
+  /// drawn instead of photographed).
+  static DressProfile? profileOf(Product p) => _profiles[p.id];
+
   static HangerFit fitOf(Product p) => _fits[p.id] ?? HangerFit.standard;
 
   static Future<HangerFit> _measure(ui.Image img) async {
@@ -686,7 +693,21 @@ class DressRaster {
         );
         final frame = await codec.getNextFrame();
         codec.dispose();
-        _fits[p.id] = await _measure(frame.image);
+        final fit = await _measure(frame.image);
+        _fits[p.id] = fit;
+        // The row-by-row shape of the dress, for the 3D try-on.
+        final bd = await frame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (bd != null) {
+          final prof = DressProfile.read(
+            bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes),
+            frame.image.width,
+            frame.image.height,
+            fit.neckX * frame.image.width,
+          );
+          if (prof != null) _profiles[p.id] = prof;
+        }
         return frame.image;
       }
       final rec = ui.PictureRecorder();

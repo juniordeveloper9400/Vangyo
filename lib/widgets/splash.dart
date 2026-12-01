@@ -1,3 +1,4 @@
+import 'dart:async' show scheduleMicrotask;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -5,6 +6,10 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'logo.dart';
+
+/// False while the opening logo is still on its way to the top-left corner:
+/// the navbar keeps its own logo hidden until the flying one has landed there.
+final ValueNotifier<bool> navLogoVisible = ValueNotifier<bool>(true);
 
 /// Shows the VANGYO logo full-screen when the app opens: it swings on its
 /// hook, then flies up into the navbar while the black screen fades away.
@@ -37,6 +42,7 @@ class _SplashGateState extends State<SplashGate>
     _c.addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) {
         setState(() => _done = true);
+        navLogoVisible.value = true; // the logo has landed: show the real one
       }
     });
   }
@@ -49,12 +55,14 @@ class _SplashGateState extends State<SplashGate>
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _done = true; // no motion: go straight to the app
     } else {
+      navLogoVisible.value = false; // nothing in the corner until it lands
       _c.forward();
     }
   }
 
   @override
   void dispose() {
+    scheduleMicrotask(() => navLogoVisible.value = true);
     _c.dispose();
     super.dispose();
   }
@@ -103,7 +111,8 @@ class _SplashGateState extends State<SplashGate>
     final w = LogoLockup.width;
     final h = LogoLockup.markSize;
     final endLeft = gutterOf(context);
-    final endTop = MediaQuery.paddingOf(context).top + (64 - h) / 2;
+    final bar = isApp(context) ? 56.0 : 64.0; // the navbar's height
+    final endTop = MediaQuery.paddingOf(context).top + (bar - h) / 2;
 
     // Where it starts: big, in the middle of the screen.
     final s0 = math.min(3.4, size.width * 0.84 / w);
@@ -146,7 +155,13 @@ class _SplashGateState extends State<SplashGate>
             child: Transform.scale(
               scale: scale,
               alignment: Alignment.topLeft,
-              child: LogoLockup(markAngle: swing),
+              // On the way up the name fades away and the mark turns black,
+              // ready to sit alone on the white page.
+              child: LogoLockup(
+                markAngle: swing,
+                nameOpacity: 1 - p * 1.6,
+                color: Color.lerp(kWhite, kBlack, 1 - bg)!,
+              ),
             ),
           ),
         ),

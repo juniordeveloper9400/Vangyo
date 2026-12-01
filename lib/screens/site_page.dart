@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
+import '../data/auth.dart';
 import '../data/bag.dart';
 import '../data/wishlist.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
+import '../widgets/splash.dart' show navLogoVisible;
+import 'account_screen.dart';
 
 /// The pages of the app.
 abstract final class Routes {
@@ -49,7 +52,7 @@ void goTo(BuildContext context, String route) {
   }
 }
 
-/// The frame every page shares: the black navbar on top, the footer at the end,
+/// The frame every page shares: a plain top bar with just the logo, the footer at the end,
 /// and on a phone the bottom bar (home, collection, wishlist, cart).
 class SitePage extends StatefulWidget {
   const SitePage({
@@ -118,21 +121,31 @@ class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
-      pinned: true,
+      pinned: false, // scrolls away: only seen at the top of the page
+      floating: false,
       automaticallyImplyLeading: false,
       toolbarHeight: wide ? 64 : 56,
       titleSpacing: gut,
-      backgroundColor: kBlack,
-      foregroundColor: kWhite,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
-      shape: const Border(bottom: BorderSide(color: kBlack)),
+      backgroundColor: kWhite,
+      foregroundColor: kBlack,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
       actionsPadding: EdgeInsets.only(right: gut),
       title: Row(
         children: [
           Hoverable(
             onTap: () => goTo(context, Routes.home),
             semanticLabel: 'VANGYO home',
-            builder: (_, _) => const LogoLockup(),
+            // Hidden while the opening logo flies in; it takes this spot.
+            builder: (_, _) => ValueListenableBuilder<bool>(
+              valueListenable: navLogoVisible,
+              builder: (_, shown, child) => Opacity(
+                opacity: shown ? 1 : 0,
+                child: child,
+              ),
+              child: const LogoLockup(showName: false, color: kBlack),
+            ),
           ),
           const Spacer(),
           if (wide) ...[
@@ -165,6 +178,8 @@ class _NavBar extends StatelessWidget {
       ),
       actions: [
         if (wide) ...[
+          _AccountButton(onTap: () => showAccountSheet(context)),
+          const SizedBox(width: 12),
           _IconButton(
             icon: Icons.favorite_border,
             activeIcon: Icons.favorite,
@@ -207,17 +222,63 @@ class _NavLink extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: current || active ? kWhite : Colors.transparent,
+              color: current || active ? kBlack : Colors.transparent,
             ),
           ),
         ),
         child: Text(
           label.toUpperCase(),
           style: mono(
-            color: kWhite,
+            color: kBlack,
             weight: current ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The account button: a person, or the shopper's initial once signed in.
+class _AccountButton extends StatelessWidget {
+  const _AccountButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hoverable(
+      onTap: onTap,
+      semanticLabel: auth.signedIn ? 'My account' : 'Sign in',
+      builder: (_, hover) => ListenableBuilder(
+        listenable: auth,
+        builder: (context, _) {
+          final u = auth.user;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 46,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: hover ? kBlack : kWhite,
+              border: Border.all(color: kBlack),
+            ),
+            child: u == null
+                ? Icon(
+                    Icons.person_outline,
+                    size: 22,
+                    color: hover ? kWhite : kBlack,
+                  )
+                : Text(
+                    u.name.trim().isEmpty ? '?' : u.name.trim()[0].toUpperCase(),
+                    style: display(
+                      20,
+                      color: hover ? kWhite : kBlack,
+                      spacing: 0,
+                      height: 1,
+                    ),
+                  ),
+          );
+        },
       ),
     );
   }
@@ -249,14 +310,14 @@ class _IconButton extends StatelessWidget {
       onTap: onTap,
       semanticLabel: 'Open $label',
       builder: (_, hover) {
-        final light = hover || current;
+        final dark = hover || current; // black button, white icon
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           width: 46,
           height: 42,
           decoration: BoxDecoration(
-            color: light ? kWhite : kBlack,
-            border: Border.all(color: kWhite),
+            color: dark ? kBlack : kWhite,
+            border: Border.all(color: kBlack),
           ),
           child: ListenableBuilder(
             listenable: count,
@@ -267,12 +328,12 @@ class _IconButton extends StatelessWidget {
                 Icon(
                   current ? activeIcon : icon,
                   size: 22,
-                  color: light ? kBlack : kWhite,
+                  color: dark ? kWhite : kBlack,
                 ),
                 Positioned(
                   top: -8,
                   right: -8,
-                  child: _Count(countOf(), onDark: !light, show: countOf() > 0),
+                  child: _Count(countOf(), onDark: dark, show: countOf() > 0),
                 ),
               ],
             ),
@@ -344,7 +405,7 @@ class _BottomNav extends StatelessWidget {
         child: SizedBox(
           height: 62,
           child: ListenableBuilder(
-            listenable: Listenable.merge([bag, wishlist]),
+            listenable: Listenable.merge([bag, wishlist, auth]),
             builder: (context, _) => Row(
               children: [
                 _Tab(
@@ -368,6 +429,13 @@ class _BottomNav extends StatelessWidget {
                   current: route == Routes.wishlist,
                   count: wishlist.count,
                   onTap: () => goTo(context, Routes.wishlist),
+                ),
+                _Tab(
+                  label: auth.signedIn ? 'Account' : 'Sign in',
+                  icon: Icons.person_outline,
+                  activeIcon: Icons.person,
+                  current: false,
+                  onTap: () => showAccountSheet(context),
                 ),
                 _Tab(
                   label: 'Cart',

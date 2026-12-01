@@ -62,13 +62,29 @@ class VangyoMarkPainter extends CustomPainter {
   bool shouldRepaint(VangyoMarkPainter old) => old.color != color;
 }
 
-/// The mark and the VANGYO wordmark side by side. The navbar and the opening
-/// splash both use it, so the splash logo can fly straight into the navbar.
+/// The mark and the VANGYO wordmark side by side. The opening splash shows the
+/// whole lockup; the navbar shows only the mark ([showName] false), so the
+/// splash logo can fly straight into the navbar and leave its name behind.
 class LogoLockup extends StatelessWidget {
-  const LogoLockup({super.key, this.markAngle = 0});
+  const LogoLockup({
+    super.key,
+    this.markAngle = 0,
+    this.showName = true,
+    this.nameOpacity = 1,
+    this.color = Colors.white,
+  });
 
   /// Swings the mark (and its hanger) around the hook, in radians.
   final double markAngle;
+
+  /// False: just the mark, with no name.
+  final bool showName;
+
+  /// Fades the name (the splash fades it out as the logo flies up).
+  final double nameOpacity;
+
+  /// The colour of the mark and the name.
+  final Color color;
 
   static const double markSize = 30;
   static const double gap = 10;
@@ -96,10 +112,15 @@ class LogoLockup extends StatelessWidget {
         Transform.rotate(
           angle: markAngle,
           alignment: const Alignment(0.19, -0.81), // the hanger's hook
-          child: const VangyoMark(size: markSize),
+          child: VangyoMark(size: markSize, color: color),
         ),
-        const SizedBox(width: gap),
-        const Text('VANGYO', style: textStyle),
+        if (showName) ...[
+          const SizedBox(width: gap),
+          Opacity(
+            opacity: nameOpacity.clamp(0.0, 1.0),
+            child: Text('VANGYO', style: textStyle.copyWith(color: color)),
+          ),
+        ],
       ],
     );
   }

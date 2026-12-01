@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 
 import 'package:flutter/material.dart';
 
@@ -44,6 +45,10 @@ class HangerFit {
 /// it (inside the shoulders), the hook and neck block go in front, sunk into
 /// the neck opening so the hanger sits *in* the dress.
 enum HangerPart { all, back, front }
+
+/// Half the thickness of the rail the hanger hangs from, in the hanger's
+/// 200-unit layout (the rail's middle is at y = -14).
+const double kRailRadius = 4.5;
 
 /// How far the neck block sinks into the dress's neckline (layout units).
 const double _sink = 19;
@@ -269,18 +274,29 @@ void _paintArms(Canvas canvas, Rect d, HangerFit fit, {bool tuckedIn = false}) {
 void _paintHookAndNeck(Canvas canvas, Rect d, HangerFit fit) {
   const cx = 100.0;
 
-  // ── the chrome hook: a swivel curled round the rail ──
-  const hook = Offset(cx, -14); // the rail runs through the middle of the hook
-  final wire = Path()
+  // ── the chrome hook: a loop that fits snugly round the rail ──
+  // Seen a little from the side, the loop is a narrow ellipse. Its near side
+  // (left and top) is in front of the rail, its far side (right) is behind it,
+  // so the rail runs through the middle of the hook and the hook hangs on it.
+  const rail = Offset(cx, -14); // the middle of the rail tube
+  const ry = kRailRadius + 1.7; // the wire hugs the tube
+  const rx = ry * 0.52;
+  final loop = Rect.fromCenter(center: rail, width: rx * 2, height: ry * 2);
+  final railBand = Rect.fromLTRB(
+    cx - 40,
+    rail.dy - kRailRadius,
+    cx + 40,
+    rail.dy + kRailRadius,
+  );
+  // From the swivel up the stem, then round the near side of the loop to the top.
+  final near = Path()
     ..moveTo(cx, 2 + _sink)
-    ..lineTo(cx, hook.dy + 8)
-    ..arcTo(
-      Rect.fromCircle(center: hook, radius: 8),
-      math.pi / 2,
-      math.pi * 1.62,
-      false,
-    );
-  void chrome(double w, Color c, [Offset shift = Offset.zero]) {
+    ..lineTo(cx, rail.dy + ry)
+    ..arcTo(loop, math.pi / 2, math.pi, false);
+  // From the top down the far side, ending just short of the stem.
+  final far = Path()..arcTo(loop, math.pi * 1.5, math.pi * 0.62, false);
+
+  void chrome(Path wire, double w, Color c, [Offset shift = Offset.zero]) {
     canvas.drawPath(
       wire.shift(shift),
       Paint()
@@ -292,11 +308,29 @@ void _paintHookAndNeck(Canvas canvas, Rect d, HangerFit fit) {
     );
   }
 
-  chrome(4.4, const Color(0xFF50565E));
-  chrome(3.2, const Color(0xFFB4BAC2));
-  chrome(1.2, const Color(0xFFFAFCFF), const Offset(-0.5, -0.6));
+  // The far side first: the rail hides it where they cross.
+  canvas.save();
+  canvas.clipRect(railBand, clipOp: ClipOp.difference);
+  chrome(far, 3.9, const Color(0xFF3A4046));
+  chrome(far, 2.8, const Color(0xFF8E959D));
+  chrome(far, 1.0, const Color(0xFFD4D9DE), const Offset(-0.4, -0.4));
+  canvas.restore();
 
-  const collar = Rect.fromLTWH(96.5, -4, 7, 8); // the swivel stays at the rail
+  // Where the near wire lies on the rail it throws a little shadow.
+  canvas.drawLine(
+    Offset(cx - rx + 1.6, rail.dy - kRailRadius + 1),
+    Offset(cx - rx + 1.6, rail.dy + kRailRadius),
+    Paint()
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0x40000000),
+  );
+  chrome(near, 3.9, const Color(0xFF4A5058));
+  chrome(near, 2.8, const Color(0xFFB4BAC2));
+  chrome(near, 1.0, const Color(0xFFFAFCFF), const Offset(-0.5, -0.5));
+
+  // The swivel, just above the body.
+  const collar = Rect.fromLTWH(96.8, 6, 6.4, 9);
   canvas.drawRRect(
     RRect.fromRectAndRadius(collar, const Radius.circular(2)),
     Paint()
@@ -346,4 +380,39 @@ void _paintHookAndNeck(Canvas canvas, Rect d, HangerFit fit) {
   canvas.translate(cx - logo / 2, 10.6 + _sink - logo * 0.51);
   VangyoMarkPainter(kWhite).paint(canvas, Size(logo, logo));
   canvas.restore();
+}
+
+/// The rail the hangers hang from: a chrome tube. [scale] is the width of one
+/// hanger divided by 200 (the hanger's layout width), so the tube and the hook
+/// stay in proportion.
+class HangerRail extends StatelessWidget {
+  const HangerRail({super.key, required this.scale});
+
+  final double scale;
+
+  /// How tall the rail is for a given [scale].
+  static double heightFor(double scale) => kRailRadius * 2 * scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: heightFor(scale),
+      width: double.infinity,
+      child: const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFFF4F6F8),
+              Color(0xFFBFC4CA),
+              Color(0xFF7C838B),
+              Color(0xFF3A3F45),
+            ],
+            stops: [0, 0.3, 0.7, 1],
+          ),
+        ),
+      ),
+    );
+  }
 }

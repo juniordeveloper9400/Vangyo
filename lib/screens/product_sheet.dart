@@ -12,8 +12,11 @@ import '../theme.dart';
 import '../widgets/call.dart';
 import '../widgets/common.dart';
 import '../widgets/dress.dart';
+import '../widgets/hanger.dart' show HangerRail;
 import '../widgets/product_card.dart' show HeartButton, PriceLine, Tag;
 import '../widgets/product_strip.dart';
+import 'account_screen.dart' show requireSignIn;
+import 'fit_screen.dart';
 
 /// Opens a dress, full screen.
 ///
@@ -202,13 +205,30 @@ class _DressViewerState extends State<DressViewer> {
     _toTop();
   }
 
-  void _add() {
+  /// Add to cart: sign in first, then see how the dress fits, then add it.
+  Future<void> _add() async {
     final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
     final p = _product;
     final colour = _colourNow;
-    final size = _sizeNow;
+    final wantedSize = _sizeNow;
+
+    final signedIn = await requireSignIn(
+      context,
+      reason:
+          'Sign in to add ${p.name} to your cart. Then you can see how it fits you.',
+    );
+    if (!signedIn || !mounted) return;
+    final size = await showFitCheck(
+      context,
+      p,
+      size: wantedSize,
+      colour: colour,
+    );
+    if (size == null || !mounted) return;
+
     bag.add(p, size, colour);
-    Navigator.of(context).pop();
+    nav.pop();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -507,13 +527,16 @@ Widget _zoomed({
   final z = _seg(reveal, 0, 0.7, Curves.easeInOutCubic);
   final o = origin ?? anchor;
   final s0 = origin == null ? 0.7 : 0.42;
-  return Transform.translate(
-    offset: (o - anchor) * (1 - z),
-    child: Transform.scale(
-      scale: s0 + (1 - s0) * z,
-      origin: anchor,
-      child: Opacity(opacity: _seg(reveal, 0, 0.2), child: child),
-    ),
+  final s = s0 + (1 - s0) * z;
+  final at = anchor + (o - anchor) * (1 - z);
+  // One matrix: the point [anchor] of the child lands on [at], scaled by [s].
+  return Transform(
+    alignment: Alignment.topLeft,
+    transform: Matrix4.identity()
+      ..translateByDouble(at.dx, at.dy, 0, 1)
+      ..scaleByDouble(s, s, 1, 1)
+      ..translateByDouble(-anchor.dx, -anchor.dy, 0, 1),
+    child: Opacity(opacity: _seg(reveal, 0, 0.2), child: child),
   );
 }
 
@@ -638,9 +661,11 @@ class _Stage extends StatelessWidget {
                       Positioned(
                         left: 0,
                         right: 0,
-                        top: top + w * DressPainter.ringY - 1.25,
-                        height: 2.5,
-                        child: const ColoredBox(color: kBlack),
+                        top:
+                            top +
+                            w * DressPainter.ringY -
+                            HangerRail.heightFor(w / 200) / 2,
+                        child: HangerRail(scale: w / 200),
                       ),
                       // The dresses.
                       Positioned(
