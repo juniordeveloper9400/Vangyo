@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
@@ -18,12 +16,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy(); // /collection instead of /#/collection
   await DressImages.load();
-  unawaited(DressRaster.warmAll()); // decode the dresses in the background
-  runApp(const VangyoApp());
+  // The opening screen stays up until every dress photo is loaded and decoded.
+  runApp(VangyoApp(ready: DressRaster.warmAll()));
 }
 
 class VangyoApp extends StatelessWidget {
-  const VangyoApp({super.key});
+  const VangyoApp({super.key, this.ready});
+
+  /// Completes when everything the app needs is loaded. The opening logo waits
+  /// for it before it flies up. Null: nothing to wait for.
+  final Future<void>? ready;
 
   static Route<dynamic> _route(RouteSettings settings) {
     final path = Uri.tryParse(settings.name ?? '/')?.path ?? '/';
@@ -58,7 +60,8 @@ class VangyoApp extends StatelessWidget {
       // Open exactly the page in the address bar, with nothing beneath it.
       onGenerateInitialRoutes: (name) => [_route(RouteSettings(name: name))],
       onGenerateRoute: _route,
-      builder: (context, child) => SplashGate(child: child ?? const SizedBox()),
+      builder: (context, child) =>
+          SplashGate(ready: ready, child: child ?? const SizedBox()),
     );
   }
 }

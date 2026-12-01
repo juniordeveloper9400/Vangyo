@@ -177,18 +177,18 @@ class _NavBar extends StatelessWidget {
         ],
       ),
       actions: [
+        // The wishlist is always at the top right; on the wide site the cart
+        // follows and the account comes last.
+        _IconButton(
+          icon: Icons.favorite_border,
+          activeIcon: Icons.favorite,
+          label: 'Wishlist',
+          current: route == Routes.wishlist,
+          count: wishlist,
+          countOf: () => wishlist.count,
+          onTap: () => goTo(context, Routes.wishlist),
+        ),
         if (wide) ...[
-          _AccountButton(onTap: () => showAccountSheet(context)),
-          const SizedBox(width: 12),
-          _IconButton(
-            icon: Icons.favorite_border,
-            activeIcon: Icons.favorite,
-            label: 'Wishlist',
-            current: route == Routes.wishlist,
-            count: wishlist,
-            countOf: () => wishlist.count,
-            onTap: () => goTo(context, Routes.wishlist),
-          ),
           const SizedBox(width: 12),
           _IconButton(
             icon: Icons.shopping_cart_outlined,
@@ -199,6 +199,8 @@ class _NavBar extends StatelessWidget {
             countOf: () => bag.count,
             onTap: () => goTo(context, Routes.cart),
           ),
+          const SizedBox(width: 12),
+          _AccountButton(onTap: () => showAccountSheet(context)),
         ],
       ],
     );
@@ -387,7 +389,8 @@ class _Count extends StatelessWidget {
 
 // ───────── Bottom bar (phone) ─────────
 
-/// The app's tab bar: Home, Collection, Wishlist and Cart.
+/// The app's tab bar: Home, Collection, Cart and Account (the wishlist is the
+/// heart at the top right).
 class _BottomNav extends StatelessWidget {
   const _BottomNav({required this.route});
 
@@ -423,12 +426,12 @@ class _BottomNav extends StatelessWidget {
                   onTap: () => goTo(context, Routes.collection),
                 ),
                 _Tab(
-                  label: 'Wishlist',
-                  icon: Icons.favorite_border,
-                  activeIcon: Icons.favorite,
-                  current: route == Routes.wishlist,
-                  count: wishlist.count,
-                  onTap: () => goTo(context, Routes.wishlist),
+                  label: 'Cart',
+                  icon: Icons.shopping_cart_outlined,
+                  activeIcon: Icons.shopping_cart,
+                  current: route == Routes.cart,
+                  count: bag.count,
+                  onTap: () => goTo(context, Routes.cart),
                 ),
                 _Tab(
                   label: auth.signedIn ? 'Account' : 'Sign in',
@@ -436,14 +439,6 @@ class _BottomNav extends StatelessWidget {
                   activeIcon: Icons.person,
                   current: false,
                   onTap: () => showAccountSheet(context),
-                ),
-                _Tab(
-                  label: 'Cart',
-                  icon: Icons.shopping_cart_outlined,
-                  activeIcon: Icons.shopping_cart,
-                  current: route == Routes.cart,
-                  count: bag.count,
-                  onTap: () => goTo(context, Routes.cart),
                 ),
               ],
             ),

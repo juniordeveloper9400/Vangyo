@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'dress.dart' show DressRaster;
 import 'logo.dart';
 
 /// False while the opening logo is still on its way to the top-left corner:
@@ -12,12 +13,16 @@ import 'logo.dart';
 final ValueNotifier<bool> navLogoVisible = ValueNotifier<bool>(true);
 
 /// Shows the VANGYO logo full-screen when the app opens: it swings on its
-/// hook, then flies up into the navbar while the black screen fades away.
-/// Tap to skip.
+/// hook while the app loads (a thin bar shows how far it is), then flies up
+/// into the navbar while the black screen fades away. Tap to skip.
 class SplashGate extends StatefulWidget {
-  const SplashGate({super.key, required this.child});
+  const SplashGate({super.key, required this.child, this.ready});
 
   final Widget child;
+
+  /// Completes when the app has loaded everything. The logo waits for it
+  /// (at most [_maxWaitMs]) before flying up.
+  final Future<void>? ready;
 
   @override
   State<SplashGate> createState() => _SplashGateState();
@@ -28,6 +33,7 @@ class _SplashGateState extends State<SplashGate>
   static const int _totalMs = 2300;
   static const int _flyStartMs = 1250; // the logo hangs and swings until here
   static const int _flyMs = 850;
+  static const int _maxWaitMs = 15000; // never hold the app longer than this
 
   late final AnimationController _c = AnimationController(
     vsync: this,
@@ -35,12 +41,13 @@ class _SplashGateState extends State<SplashGate>
   );
   bool _started = false;
   bool _done = false;
+  bool _skipped = false;
 
   @override
   void initState() {
     super.initState();
     _c.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) {
+      if (s == AnimationStatus.completed && _c.value >= 1 && mounted) {
         setState(() => _done = true);
         navLogoVisible.value = true; // the logo has landed: show the real one
       }
@@ -56,8 +63,40 @@ class _SplashGateState extends State<SplashGate>
       _done = true; // no motion: go straight to the app
     } else {
       navLogoVisible.value = false; // nothing in the corner until it lands
-      _c.forward();
+      _run();
     }
+  }
+
+  /// Swing on the hook, wait until the app has loaded, then fly up.
+  Future<void> _run() async {
+    try {
+      await _c
+          .animateTo(
+            _flyStartMs / _totalMs,
+            duration: const Duration(milliseconds: _flyStartMs),
+            curve: Curves.linear,
+          )
+          .orCancel;
+    } on TickerCanceled {
+      return; // skipped, or the app closed
+    }
+    final ready = widget.ready;
+    if (ready != null) {
+      try {
+        await ready.timeout(
+          const Duration(milliseconds: _maxWaitMs),
+          onTimeout: () {},
+        );
+      } catch (_) {
+        // a photo that would not load must not keep the app waiting
+      }
+    }
+    if (!mounted || _skipped) return;
+    _c.animateTo(
+      1,
+      duration: const Duration(milliseconds: _totalMs - _flyStartMs),
+      curve: Curves.linear,
+    );
   }
 
   @override
@@ -68,13 +107,13 @@ class _SplashGateState extends State<SplashGate>
   }
 
   void _skip() {
-    if (_c.isAnimating) {
-      _c.animateTo(
-        1,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
-    }
+    if (_done) return;
+    _skipped = true;
+    _c.animateTo(
+      1,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -146,6 +185,36 @@ class _SplashGateState extends State<SplashGate>
       children: [
         Positioned.fill(
           child: ColoredBox(color: kBlack.withValues(alpha: bg)),
+        ),
+        // How far the app has loaded: a thin bar under the logo.
+        Positioned(
+          left: startLeft,
+          width: w * s0,
+          top: startTop + h * s0 + 34,
+          child: Opacity(
+            opacity: (1 - p * 4).clamp(0.0, 1.0),
+            child: ValueListenableBuilder<double>(
+              valueListenable: DressRaster.progress,
+              builder: (_, v, _) => SizedBox(
+                height: 2,
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: ColoredBox(color: Color(0x33FFFFFF)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: v.clamp(0.04, 1.0),
+                        heightFactor: 1,
+                        child: const ColoredBox(color: kWhite),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
         Positioned(
           left: left,

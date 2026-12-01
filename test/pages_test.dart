@@ -4,6 +4,7 @@ import 'package:vangyo/data/bag.dart';
 import 'package:vangyo/data/products.dart';
 import 'package:vangyo/data/wishlist.dart';
 import 'package:vangyo/main.dart';
+import 'package:vangyo/widgets/product_card.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 700]) async {
   for (var k = 0; k < ms ~/ 100; k++) {
@@ -89,7 +90,7 @@ void main() {
     await settle(tester, 3000);
 
     // The four tabs are there and there is no hamburger menu.
-    for (final t in ['HOME', 'COLLECTION', 'WISHLIST', 'CART']) {
+    for (final t in ['HOME', 'COLLECTION', 'CART', 'SIGN IN']) {
       expect(find.text(t), findsOneWidget);
     }
     expect(find.byIcon(Icons.menu), findsNothing);
@@ -99,9 +100,9 @@ void main() {
     expect(find.text('THE COLLECTION'), findsOneWidget);
 
     // Save a dress with its heart, then find it on the wishlist tab.
-    await tester.tap(find.byIcon(Icons.favorite_border).first);
+    await tester.tap(find.byType(HeartButton).first);
     await settle(tester, 300);
-    await tester.tap(find.text('WISHLIST'));
+    await tester.tap(find.bySemanticsLabel('Open Wishlist'));
     await settle(tester);
     expect(find.text('1 DRESS SAVED'), findsOneWidget);
   });

@@ -676,10 +676,20 @@ class DressRaster {
     });
   }
 
+  /// How much of [warmAll] is done, 0 to 1 (the opening screen shows it).
+  static final ValueNotifier<double> progress = ValueNotifier<double>(0);
+
+  /// Loads and decodes every dress photo, and measures each one for the
+  /// hanger and the 3D try-on. The opening screen waits for this.
   static Future<void> warmAll() async {
+    progress.value = 0;
+    var done = 0;
     for (final p in kProducts) {
       await of(p);
+      done++;
+      progress.value = done / kProducts.length;
     }
+    progress.value = 1;
   }
 
   static Future<ui.Image?> _make(Product p) async {
