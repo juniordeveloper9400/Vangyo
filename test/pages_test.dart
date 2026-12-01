@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vangyo/data/bag.dart';
 import 'package:vangyo/data/products.dart';
+import 'package:vangyo/data/wishlist.dart';
 import 'package:vangyo/main.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 700]) async {
@@ -11,9 +12,14 @@ Future<void> settle(WidgetTester t, [int ms = 700]) async {
 }
 
 void main() {
-  setUp(bag.clear);
+  setUp(() {
+    bag.clear();
+    wishlist.clear();
+  });
 
-  testWidgets('navbar opens the collection, about and bag pages', (tester) async {
+  testWidgets('navbar opens the collection, about, wishlist and cart pages', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -34,19 +40,20 @@ void main() {
     expect(find.text('ABOUT VANGYO'), findsOneWidget);
     expect(find.text('THE COLLECTION'), findsNothing);
 
-    await tester.tap(find.text('BAG').first);
+    await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
     await settle(tester);
-    expect(find.text('YOUR BAG'), findsOneWidget);
+    expect(find.text('YOUR CART'), findsOneWidget);
     expect(find.text('NOTHING HERE YET'), findsOneWidget);
 
-    // Back goes to the page we came from (the bag opens on top).
-    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
-    nav.pop();
+    await tester.tap(find.byIcon(Icons.favorite_border).first);
     await settle(tester);
-    expect(find.text('ABOUT VANGYO'), findsOneWidget);
+    expect(find.text('WISHLIST'), findsWidgets);
+    expect(find.text('YOUR CART'), findsNothing);
   });
 
-  testWidgets('the bag page lists dresses grouped by shop with a total', (tester) async {
+  testWidgets('the cart page lists dresses grouped by shop with a total', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -56,15 +63,46 @@ void main() {
     await tester.pumpWidget(const VangyoApp());
     await settle(tester, 3000);
 
-    await tester.tap(find.text('BAG').first);
+    await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
     await settle(tester);
-    expect(find.text('YOUR BAG'), findsOneWidget);
+    expect(find.text('YOUR CART'), findsOneWidget);
     expect(find.text('2 DRESSES FROM 2 SHOPS'), findsOneWidget);
     expect(find.text('SUMMARY'), findsOneWidget);
-    expect(find.text(inr(kProducts[0].price + kProducts[1].price)), findsWidgets);
+    expect(
+      find.text(inr(kProducts[0].price + kProducts[1].price)),
+      findsWidgets,
+    );
 
-    await tester.tap(find.text('EMPTY THE BAG'));
+    await tester.tap(find.text('EMPTY THE CART'));
     await settle(tester);
     expect(find.text('NOTHING HERE YET'), findsOneWidget);
+  });
+
+  testWidgets('phone: bottom tab bar, no menu button, wishlist heart works', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const VangyoApp());
+    await settle(tester, 3000);
+
+    // The four tabs are there and there is no hamburger menu.
+    for (final t in ['HOME', 'COLLECTION', 'WISHLIST', 'CART']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    expect(find.byIcon(Icons.menu), findsNothing);
+
+    await tester.tap(find.text('COLLECTION'));
+    await settle(tester);
+    expect(find.text('THE COLLECTION'), findsOneWidget);
+
+    // Save a dress with its heart, then find it on the wishlist tab.
+    await tester.tap(find.byIcon(Icons.favorite_border).first);
+    await settle(tester, 300);
+    await tester.tap(find.text('WISHLIST'));
+    await settle(tester);
+    expect(find.text('1 DRESS SAVED'), findsOneWidget);
   });
 }

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,60 +12,49 @@ import '../theme.dart';
 import '../widgets/call.dart';
 import '../widgets/common.dart';
 import '../widgets/dress.dart';
+import '../widgets/product_card.dart' show HeartButton, PriceLine, Tag;
+import '../widgets/product_strip.dart';
 
-/// Opens the dress window: the chosen dress zooms in on a white page with its
-/// details, and you can scroll on to the other dresses without closing it.
-/// A big dialog on wide screens, a bottom sheet on narrow ones.
+/// Opens a dress, full screen.
+///
+/// From the banner ([hanger]) the dress opens hanging on its rope and hanger,
+/// and you can swipe on to the other dresses. From anywhere else (collection,
+/// wishlist...) it is just that one dress and its details, with related
+/// dresses at the bottom. On a phone it is an app page: a back button, a heart,
+/// and an "Add to cart" bar that stays at the bottom.
 Future<void> showProductSheet(
   BuildContext context,
   Product product, {
   Offset? origin,
-  VoidCallback? onViewBag,
+  bool hanger = false,
+  VoidCallback? onViewCart,
 
   /// Called as the window starts closing, with the dress that is on show by
   /// then (it may not be the one that was tapped). Returns where that dress
   /// will hang on the banner, so the zoom-out can land on it.
   Offset? Function(Product current)? onClosing,
 }) {
-  final wide = MediaQuery.sizeOf(context).width >= 800;
-
-  if (wide) {
-    // No separate window: the page behind turns white while the dress you
-    // tapped zooms in close, and the details come out from behind it. Closing
-    // takes the letters away first, then zooms back out onto the rail.
-    return showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierLabel: 'Close',
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 950),
-      transitionBuilder: (context, anim, _, child) => child,
-      pageBuilder: (context, anim, _) => Material(
-        type: MaterialType.transparency,
-        child: SizedBox.expand(
-          child: DressViewer(
-            initial: product,
-            wide: true,
-            onViewBag: onViewBag,
-            reveal: anim,
-            origin: origin,
-            onClosing: onClosing,
-          ),
+  final wide = !isApp(context);
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierLabel: 'Close',
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 950),
+    transitionBuilder: (context, anim, _, child) => child,
+    pageBuilder: (context, anim, _) => Material(
+      type: MaterialType.transparency,
+      child: SizedBox.expand(
+        child: DressViewer(
+          initial: product,
+          wide: wide,
+          hanger: hanger,
+          onViewCart: onViewCart,
+          reveal: anim,
+          origin: origin,
+          onClosing: onClosing,
         ),
       ),
-    );
-  }
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: kWhite,
-    barrierColor: kBlack.withValues(alpha: 0.78),
-    builder: (_) => DressViewer(
-      initial: product,
-      wide: false,
-      onViewBag: onViewBag,
-      onClosing: onClosing,
     ),
   );
 }
@@ -75,22 +64,27 @@ class DressViewer extends StatefulWidget {
     super.key,
     required this.initial,
     required this.wide,
-    this.onViewBag,
+    this.onViewCart,
     this.reveal,
     this.origin,
     this.onClosing,
+    this.hanger = false,
   });
 
   final Product initial;
   final bool wide;
-  final VoidCallback? onViewBag;
+  final VoidCallback? onViewCart;
 
-  /// The dialog's open/close animation (null in a bottom sheet): the details
-  /// fade in with it.
+  /// The route's open/close animation: the page turns white, the dress zooms
+  /// in and the details come out with it.
   final Animation<double>? reveal;
 
   /// Where the dress hung on the banner: the zoom starts there.
   final Offset? origin;
+
+  /// Dresses on a rope and hangers that you can swipe through (from the
+  /// banner), or just this one dress.
+  final bool hanger;
 
   /// See [showProductSheet].
   final Offset? Function(Product current)? onClosing;
@@ -102,10 +96,44 @@ class DressViewer extends StatefulWidget {
 class _DressViewerState extends State<DressViewer> {
   static final int _n = kProducts.length;
 
-  // The pages repeat forever, so you can keep scrolling round the rail.
   // Where the dress on show will hang on the banner (the zoom-out lands there).
   late final ValueNotifier<Offset?> _origin = ValueNotifier(widget.origin);
   bool _closingSent = false;
+
+  // The pages repeat forever, so you can keep scrolling round the rail.
+  late final int _start = _n * 500 + kProducts.indexOf(widget.initial);
+  late int _abs = _start;
+  late final PageController _pc = PageController(
+    initialPage: _start,
+    viewportFraction: widget.wide ? 0.62 : 0.72,
+  );
+
+  // Without the rail there is just one dress (a related dress replaces it).
+  late Product _single = widget.initial;
+
+  final ScrollController _pageScroll = ScrollController(); // phone
+  final ScrollController _detailsScroll = ScrollController(); // wide
+
+  String _size = 'M';
+  String? _colour;
+  bool _thumbsOpen = false;
+  int _lastWheelMs = 0;
+
+  Product get _product => widget.hanger ? kProducts[_abs % _n] : _single;
+
+  Animation<double> get _reveal => widget.reveal ?? kAlwaysCompleteAnimation;
+
+  /// The chosen colour, or the one in the photo.
+  String get _colourNow {
+    final names = _product.colours.map((c) => c.name);
+    return _colour != null && names.contains(_colour)
+        ? _colour!
+        : _product.colours.first.name;
+  }
+
+  /// The chosen size, or the first one this dress comes in.
+  String get _sizeNow =>
+      _product.sizes.contains(_size) ? _size : _product.sizes.first;
 
   /// Tells the banner which dress is on show, so it can bring that one to the
   /// front and the window can zoom out onto it.
@@ -126,40 +154,14 @@ class _DressViewerState extends State<DressViewer> {
     widget.reveal?.addStatusListener(_revealStatus);
   }
 
-  late final int _start = _n * 500 + kProducts.indexOf(widget.initial);
-  late int _abs = _start;
-  late final PageController _pc = PageController(
-    initialPage: _start,
-    viewportFraction: widget.wide ? 0.62 : 0.72,
-  );
-  String _size = 'M';
-  String? _colour;
-  bool _thumbsOpen = false;
-
-  /// The chosen colour, or the one in the photo.
-  String get _colourNow {
-    final names = _product.colours.map((c) => c.name);
-    return _colour != null && names.contains(_colour)
-        ? _colour!
-        : _product.colours.first.name;
-  }
-
-  /// The chosen size, or the first one this dress comes in.
-  String get _sizeNow =>
-      _product.sizes.contains(_size) ? _size : _product.sizes.first;
-  int _lastWheelMs = 0;
-
-  Product get _product => kProducts[_abs % _n];
-
-  Animation<double> get _reveal => widget.reveal ?? kAlwaysCompleteAnimation;
-
   @override
   void dispose() {
     widget.reveal?.removeStatusListener(_revealStatus);
-    // A bottom sheet has no close animation: tell the banner now.
     if (widget.reveal == null) _closing();
     _origin.dispose();
     _pc.dispose();
+    _pageScroll.dispose();
+    _detailsScroll.dispose();
     super.dispose();
   }
 
@@ -175,22 +177,52 @@ class _DressViewerState extends State<DressViewer> {
     if (d != 0) _go(_abs + d);
   }
 
+  void _toTop() {
+    for (final c in [_pageScroll, _detailsScroll]) {
+      if (c.hasClients) {
+        c.animateTo(
+          0,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
+  }
+
+  /// A related dress was tapped: show it here.
+  void _showRelated(Product p) {
+    if (widget.hanger) {
+      _jumpTo(kProducts.indexOf(p));
+    } else {
+      setState(() {
+        _single = p;
+        _colour = null;
+      });
+    }
+    _toTop();
+  }
+
   void _add() {
     final messenger = ScaffoldMessenger.of(context);
     final p = _product;
-    bag.add(p, _sizeNow, _colourNow);
+    final colour = _colourNow;
+    final size = _sizeNow;
+    bag.add(p, size, colour);
     Navigator.of(context).pop();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            '${p.name} ($_colourNow, $_sizeNow) added to bag'.toUpperCase(),
+            '${p.name} ($colour, $size) added to cart'.toUpperCase(),
           ),
           duration: const Duration(seconds: 3),
-          action: widget.onViewBag == null
+          action: widget.onViewCart == null
               ? null
-              : SnackBarAction(label: 'VIEW BAG', onPressed: widget.onViewBag!),
+              : SnackBarAction(
+                  label: 'VIEW CART',
+                  onPressed: widget.onViewCart!,
+                ),
         ),
       );
   }
@@ -206,26 +238,11 @@ class _DressViewerState extends State<DressViewer> {
     _go(_abs + (d > 0 ? 1 : -1));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final stage = _Stage(
-      controller: _pc,
-      current: _abs,
-      wide: widget.wide,
-      onPage: (i) => setState(() {
-        _abs = i;
-        _colour = null;
-      }),
-      thumbsOpen: _thumbsOpen,
-      onThumbs: () => setState(() => _thumbsOpen = !_thumbsOpen),
-      onGo: _go,
-      onJump: _jumpTo,
-      onWheel: _onWheel,
-      reveal: _reveal,
-      origin: _origin,
-    );
-
-    final details = AnimatedSwitcher(
+  /// The details and, under them, the related dresses.
+  Widget _content() {
+    final p = _product;
+    final pad = widget.wide ? 40.0 : 20.0;
+    return AnimatedSwitcher(
       duration: const Duration(milliseconds: 260),
       switchInCurve: Curves.easeOut,
       transitionBuilder: (child, anim) =>
@@ -234,123 +251,314 @@ class _DressViewerState extends State<DressViewer> {
         alignment: Alignment.topLeft,
         children: [...previous, ?current],
       ),
-      child: _Details(
-        key: ValueKey(_product.id),
-        product: _product,
-        wide: widget.wide,
-        size: _sizeNow,
-        onSize: (s) => setState(() => _size = s),
-        colour: _colourNow,
-        onColour: (c) => setState(() => _colour = c),
-        onAdd: _add,
+      child: Column(
+        key: ValueKey(p.id),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Details(
+            product: p,
+            wide: widget.wide,
+            size: _sizeNow,
+            onSize: (s) => setState(() => _size = s),
+            colour: _colourNow,
+            onColour: (c) => setState(() => _colour = c),
+            onAdd: _add,
+          ),
+          _Related(product: p, pad: pad, onPick: _showRelated),
+        ],
       ),
     );
+  }
 
-    final Widget body;
-    if (widget.wide) {
-      body = LayoutBuilder(
-        builder: (context, c) {
-          final stageW = c.maxWidth * 11 / 21;
-          final detailsW = c.maxWidth - stageW;
-          return AnimatedBuilder(
-            animation: _reveal,
-            builder: (context, _) {
-              final white = _seg(_reveal, 0, 0.4, Curves.easeOut);
-              final r = _seg(_reveal, 0.55, 1, Curves.easeOutCubic);
-              return Stack(
-                children: [
-                  // The page turns white behind the dress.
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: white,
-                      child: const ColoredBox(color: kWhite),
+  @override
+  Widget build(BuildContext context) {
+    final Widget stage = widget.hanger
+        ? _Stage(
+            controller: _pc,
+            current: _abs,
+            wide: widget.wide,
+            topInset: widget.wide ? 0 : MediaQuery.paddingOf(context).top,
+            onPage: (i) => setState(() {
+              _abs = i;
+              _colour = null;
+            }),
+            thumbsOpen: _thumbsOpen,
+            onThumbs: () => setState(() => _thumbsOpen = !_thumbsOpen),
+            onGo: _go,
+            onJump: _jumpTo,
+            onWheel: _onWheel,
+            reveal: _reveal,
+            origin: _origin,
+          )
+        : _PlainStage(
+            product: _product,
+            reveal: _reveal,
+            origin: _origin,
+            topInset: widget.wide ? 0 : MediaQuery.paddingOf(context).top,
+          );
+
+    final body = widget.wide ? _wideBody(stage) : _phoneBody(stage);
+
+    return CallbackShortcuts(
+      bindings: {
+        if (widget.hanger) ...{
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              _go(_abs + 1),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              _go(_abs - 1),
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(),
+      },
+      child: Focus(autofocus: true, child: body),
+    );
+  }
+
+  // ───────── Wide: the dress on the left, the details out from behind it ─────
+
+  Widget _wideBody(Widget stage) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final stageW = c.maxWidth * 11 / 21;
+        final detailsW = c.maxWidth - stageW;
+        return AnimatedBuilder(
+          animation: _reveal,
+          builder: (context, _) {
+            final white = _seg(_reveal, 0, 0.4, Curves.easeOut);
+            final r = _seg(_reveal, 0.55, 1, Curves.easeOutCubic);
+            return Stack(
+              children: [
+                // The page turns white behind the dress.
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: white,
+                    child: const ColoredBox(color: kWhite),
+                  ),
+                ),
+                // The details slide out from behind the dress.
+                Positioned(
+                  left: stageW,
+                  width: detailsW,
+                  top: 0,
+                  bottom: 0,
+                  child: Opacity(
+                    opacity: r,
+                    child: Transform.translate(
+                      offset: Offset(-detailsW * 0.8 * (1 - r), 0),
+                      child: SingleChildScrollView(
+                        controller: _detailsScroll,
+                        child: SizedBox(width: detailsW, child: _content()),
+                      ),
                     ),
                   ),
-                  // The details slide out from behind the dress.
-                  Positioned(
-                    left: stageW,
-                    width: detailsW,
-                    top: 0,
-                    bottom: 0,
-                    child: Opacity(
-                      opacity: r,
-                      child: Transform.translate(
-                        offset: Offset(-detailsW * 0.8 * (1 - r), 0),
-                        child: LayoutBuilder(
-                          builder: (context, dc) => SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: dc.maxHeight,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: details,
-                              ),
-                            ),
+                ),
+                // The dress stage, in front of the details.
+                Positioned(
+                  left: 0,
+                  width: stageW,
+                  top: 0,
+                  bottom: 0,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: white,
+                          child: const ColoredBox(color: kWhite),
+                        ),
+                      ),
+                      Positioned.fill(child: stage),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: stageW,
+                  top: 0,
+                  bottom: 0,
+                  width: 1,
+                  child: Opacity(
+                    opacity: r,
+                    child: const ColoredBox(color: kBlack),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ───────── Phone: an app page ─────────
+
+  Widget _phoneBody(Widget stage) {
+    final safe = MediaQuery.paddingOf(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final stageH = (c.maxWidth * 1.28).clamp(380.0, 560.0) + safe.top;
+        return AnimatedBuilder(
+          animation: _reveal,
+          builder: (context, _) {
+            final white = _seg(_reveal, 0, 0.4, Curves.easeOut);
+            final r = _seg(_reveal, 0.55, 1, Curves.easeOutCubic);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: white,
+                    child: const ColoredBox(color: kWhite),
+                  ),
+                ),
+                Positioned.fill(
+                  child: SingleChildScrollView(
+                    controller: _pageScroll,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(height: stageH, child: stage),
+                        // The details come up from under the dress.
+                        Opacity(
+                          opacity: r,
+                          child: Transform.translate(
+                            offset: Offset(0, 36 * (1 - r)),
+                            child: _content(),
                           ),
+                        ),
+                        SizedBox(height: 92 + safe.bottom),
+                      ],
+                    ),
+                  ),
+                ),
+                // Back and heart.
+                Positioned(
+                  top: safe.top + 8,
+                  left: 12,
+                  right: 12,
+                  child: Opacity(
+                    opacity: r,
+                    child: IgnorePointer(
+                      ignoring: r < 0.6,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _RoundButton(
+                            icon: Icons.arrow_back,
+                            label: 'Back',
+                            onTap: () => Navigator.of(context).maybePop(),
+                          ),
+                          _HeartRound(_product),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // The bar that stays at the bottom.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Opacity(
+                    opacity: r,
+                    child: IgnorePointer(
+                      ignoring: r < 0.6,
+                      child: Container(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          12,
+                          16,
+                          12 + safe.bottom,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: kWhite,
+                          border: Border(top: BorderSide(color: kBlack)),
+                        ),
+                        child: VButton(
+                          label: 'Add to cart — ${inr(_product.price)}',
+                          onTap: _add,
                         ),
                       ),
                     ),
                   ),
-                  // The dress stage, in front of the details.
-                  Positioned(
-                    left: 0,
-                    width: stageW,
-                    top: 0,
-                    bottom: 0,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Opacity(
-                            opacity: white,
-                            child: const ColoredBox(color: kWhite),
-                          ),
-                        ),
-                        Positioned.fill(child: stage),
-                      ],
-                    ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Where [a] is between [from] and [to] (0 before, 1 after), eased by [curve].
+double _seg(
+  Animation<double> a,
+  double from,
+  double to, [
+  Curve curve = Curves.linear,
+]) => Interval(from, to, curve: curve).transform(a.value);
+
+/// Zooms [child] in close from [origin] (where the dress hung on the banner),
+/// around [anchor] (where the dress sits on this stage).
+Widget _zoomed({
+  required Animation<double> reveal,
+  required Offset? origin,
+  required Offset anchor,
+  required Widget child,
+}) {
+  final z = _seg(reveal, 0, 0.7, Curves.easeInOutCubic);
+  final o = origin ?? anchor;
+  final s0 = origin == null ? 0.7 : 0.42;
+  return Transform.translate(
+    offset: (o - anchor) * (1 - z),
+    child: Transform.scale(
+      scale: s0 + (1 - s0) * z,
+      origin: anchor,
+      child: Opacity(opacity: _seg(reveal, 0, 0.2), child: child),
+    ),
+  );
+}
+
+/// One dress, on its own: plain, big and centred (no rope, no hanger).
+class _PlainStage extends StatelessWidget {
+  const _PlainStage({
+    required this.product,
+    required this.reveal,
+    required this.origin,
+    required this.topInset,
+  });
+
+  final Product product;
+  final Animation<double> reveal;
+  final ValueListenable<Offset?> origin;
+  final double topInset;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([reveal, origin]),
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, c) {
+          final h = c.maxHeight - topInset;
+          final w = math.min(c.maxWidth * 0.74, (h - 96) / 1.5);
+          final anchor = Offset(c.maxWidth / 2, topInset + h / 2);
+          return _zoomed(
+            reveal: reveal,
+            origin: origin.value,
+            anchor: anchor,
+            child: Padding(
+              padding: EdgeInsets.only(top: topInset),
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  child: SizedBox(
+                    key: ValueKey(product.id),
+                    width: w,
+                    child: DressView(product, hanger: false, light: true),
                   ),
-                  Positioned(
-                    left: stageW,
-                    top: 0,
-                    bottom: 0,
-                    width: 1,
-                    child: Opacity(
-                      opacity: r,
-                      child: const ColoredBox(color: kBlack),
-                    ),
-                  ),
-                ],
-              );
-            },
+                ),
+              ),
+            ),
           );
         },
-      );
-    } else {
-      body = SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: 540, child: stage),
-            Container(height: 1, color: kBlack),
-            details,
-          ],
-        ),
-      );
-    }
-
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _go(_abs + 1),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _go(_abs - 1),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).maybePop(),
-      },
-      child: Focus(
-        autofocus: true,
-        child: widget.wide ? body : ColoredBox(color: kWhite, child: body),
       ),
     );
   }
@@ -358,11 +566,13 @@ class _DressViewerState extends State<DressViewer> {
 
 /// The white stage: dresses hang on a rope, the chosen one big in the middle.
 /// Drag, wheel, arrow keys, the arrows or the thumbnails move along the rail.
+/// On a phone you just swipe.
 class _Stage extends StatelessWidget {
   const _Stage({
     required this.controller,
     required this.current,
     required this.wide,
+    required this.topInset,
     required this.onPage,
     required this.onGo,
     required this.onJump,
@@ -375,7 +585,7 @@ class _Stage extends StatelessWidget {
 
   final Animation<double> reveal;
   final ValueListenable<Offset?> origin;
-
+  final double topInset;
   final bool thumbsOpen;
   final VoidCallback onThumbs;
   final PageController controller;
@@ -387,7 +597,6 @@ class _Stage extends StatelessWidget {
   final void Function(PointerSignalEvent) onWheel;
 
   static const double _thumbs = 84;
-  static const double _handle = 34;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -397,39 +606,33 @@ class _Stage extends StatelessWidget {
 
   Widget _inner(BuildContext context) {
     final n = kProducts.length;
+    // The thumbnails and their little arrow are for the big screen only.
+    final handle = wide ? 34.0 : 0.0;
     return LayoutBuilder(
       builder: (context, c) => TweenAnimationBuilder<double>(
-        tween: Tween(end: thumbsOpen ? _thumbs : 0.0),
+        tween: Tween(end: thumbsOpen && wide ? _thumbs : 0.0),
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         builder: (context, th, _) {
-          final railH = c.maxHeight - _handle - th;
-          const top = 44.0;
+          final railH = c.maxHeight - handle - th;
+          final top = (wide ? 44.0 : 52.0) + topInset;
           final w = math.min(
             c.maxWidth * (wide ? 0.62 : 0.72) * 0.92,
-            (railH - top - 28) / 1.75,
+            (railH - top - (wide ? 28 : 36)) / 1.75,
           );
 
           // The dress zooms in close from where it hung on the banner.
-          final z = _seg(reveal, 0, 0.7, Curves.easeInOutCubic);
-          final a = Offset(c.maxWidth / 2, top + w * 0.875);
-          final o = origin.value ?? a;
-          final s0 = origin.value == null ? 0.7 : 0.42;
-          Widget zoomed(Widget child) => Transform.translate(
-            offset: (o - a) * (1 - z),
-            child: Transform.scale(
-              scale: s0 + (1 - s0) * z,
-              origin: a,
-              child: Opacity(opacity: _seg(reveal, 0, 0.2), child: child),
-            ),
-          );
+          final anchor = Offset(c.maxWidth / 2, top + w * 0.875);
           final ui = _seg(reveal, 0.55, 1, Curves.easeOut);
 
           return Stack(
             children: [
               Positioned.fill(
-                child: zoomed(
-                  Stack(
+                child: _zoomed(
+                  reveal: reveal,
+                  origin: origin.value,
+                  anchor: anchor,
+                  child: Stack(
                     children: [
                       // The rope.
                       Positioned(
@@ -439,78 +642,63 @@ class _Stage extends StatelessWidget {
                         height: 2.5,
                         child: const ColoredBox(color: kBlack),
                       ),
-                      // The dresses: zoom in when the window opens.
+                      // The dresses.
                       Positioned(
                         left: 0,
                         right: 0,
                         top: 0,
                         height: railH,
-                        child: Opacity(
-                          opacity: 1,
-                          child: Listener(
-                            onPointerSignal: onWheel,
-                            child: ScrollConfiguration(
-                              behavior: ScrollConfiguration.of(context)
-                                  .copyWith(
-                                    dragDevices: PointerDeviceKind.values
-                                        .toSet(),
-                                  ),
-                              child: PageView.builder(
-                                controller: controller,
-                                onPageChanged: onPage,
-                                itemBuilder: (context, i) {
-                                  final p = kProducts[i % n];
-                                  return AnimatedBuilder(
-                                    animation: Listenable.merge([
-                                      controller,
-                                      reveal,
-                                    ]),
-                                    builder: (context, _) {
-                                      final page =
-                                          controller.hasClients &&
-                                              controller.position.haveDimensions
-                                          ? controller.page ??
-                                                current.toDouble()
-                                          : current.toDouble();
-                                      final d = (page - i).abs().clamp(
-                                        0.0,
-                                        1.0,
-                                      );
-                                      return Opacity(
-                                        opacity:
-                                            (1 - 0.6 * d) * (d == 0 ? 1 : ui),
-                                        child: Transform.scale(
-                                          scale: 1 - 0.24 * d,
-                                          alignment: Alignment.topCenter,
-                                          origin: Offset(
-                                            0,
-                                            top + w * DressPainter.ringY,
-                                          ),
-                                          child: GestureDetector(
-                                            behavior:
-                                                HitTestBehavior.translucent,
-                                            onTap: i == current
-                                                ? null
-                                                : () => onGo(i),
-                                            child: Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: top,
-                                              ),
-                                              child: Align(
-                                                alignment: Alignment.topCenter,
-                                                child: SwayingDress(
-                                                  p,
-                                                  width: w,
-                                                ),
-                                              ),
+                        child: Listener(
+                          onPointerSignal: onWheel,
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context).copyWith(
+                              dragDevices: PointerDeviceKind.values.toSet(),
+                            ),
+                            child: PageView.builder(
+                              controller: controller,
+                              onPageChanged: onPage,
+                              itemBuilder: (context, i) {
+                                final p = kProducts[i % n];
+                                return AnimatedBuilder(
+                                  animation: Listenable.merge([
+                                    controller,
+                                    reveal,
+                                  ]),
+                                  builder: (context, _) {
+                                    final page =
+                                        controller.hasClients &&
+                                            controller.position.haveDimensions
+                                        ? controller.page ?? current.toDouble()
+                                        : current.toDouble();
+                                    final d = (page - i).abs().clamp(0.0, 1.0);
+                                    return Opacity(
+                                      opacity:
+                                          (1 - 0.6 * d) * (d == 0 ? 1 : ui),
+                                      child: Transform.scale(
+                                        scale: 1 - 0.24 * d,
+                                        alignment: Alignment.topCenter,
+                                        origin: Offset(
+                                          0,
+                                          top + w * DressPainter.ringY,
+                                        ),
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.translucent,
+                                          onTap: i == current
+                                              ? null
+                                              : () => onGo(i),
+                                          child: Padding(
+                                            padding: EdgeInsets.only(top: top),
+                                            child: Align(
+                                              alignment: Alignment.topCenter,
+                                              child: SwayingDress(p, width: w),
                                             ),
                                           ),
                                         ),
-                                      );
-                                    },
-                                  );
-                                },
-                              ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -526,108 +714,128 @@ class _Stage extends StatelessWidget {
                     ignoring: ui < 0.6,
                     child: Stack(
                       children: [
-                        // Arrows.
-                        for (final left in [true, false])
+                        if (wide) ...[
+                          for (final left in [true, false])
+                            Positioned(
+                              left: left ? 12 : null,
+                              right: left ? null : 12,
+                              top: railH * 0.42,
+                              child: _Arrow(
+                                left: left,
+                                onTap: () => onGo(current + (left ? -1 : 1)),
+                              ),
+                            ),
                           Positioned(
-                            left: left ? 12 : null,
-                            right: left ? null : 12,
-                            top: railH * 0.42,
-                            child: _Arrow(
-                              left: left,
-                              onTap: () => onGo(current + (left ? -1 : 1)),
+                            left: 20,
+                            top: 16,
+                            child: Text(
+                              'DRAG · SCROLL · ← →',
+                              style: mono(size: 11, color: kMute, spacing: 0.1),
                             ),
                           ),
-                        // Counter.
-                        Positioned(
-                          left: 20,
-                          top: 16,
-                          child: Text(
-                            'DRAG · SCROLL · ← →',
-                            style: mono(size: 11, color: kMute, spacing: 0.1),
-                          ),
-                        ),
-                        // Thumbnails.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: _handle,
-                          height: th,
-                          child: ClipRect(
-                            child: OverflowBox(
-                              alignment: Alignment.topCenter,
-                              minHeight: _thumbs,
-                              maxHeight: _thumbs,
-                              child: DecoratedBox(
-                                decoration: const BoxDecoration(
-                                  border: Border(top: BorderSide(color: kHair)),
-                                ),
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
+                          // Thumbnails.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: handle,
+                            height: th,
+                            child: ClipRect(
+                              child: OverflowBox(
+                                alignment: Alignment.topCenter,
+                                minHeight: _thumbs,
+                                maxHeight: _thumbs,
+                                child: DecoratedBox(
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      top: BorderSide(color: kHair),
+                                    ),
                                   ),
-                                  itemCount: n,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 8),
-                                  itemBuilder: (context, i) {
-                                    final on = i == current % n;
-                                    return Hoverable(
-                                      onTap: () => onJump(i),
-                                      semanticLabel:
-                                          'Show ${kProducts[i].name}',
-                                      builder: (_, active) => AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 160,
-                                        ),
-                                        width: 46,
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(
-                                          color: on || active ? kSoft : kWhite,
-                                          border: Border.all(
-                                            color: on ? kBlack : kHair,
-                                          ),
-                                        ),
-                                        child: DressView(
-                                          kProducts[i],
-                                          hanger: false,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        // The little up arrow: show or hide the dress thumbnails.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: _handle,
-                          child: Hoverable(
-                            onTap: onThumbs,
-                            focusable: false,
-                            semanticLabel: thumbsOpen
-                                ? 'Hide all dresses'
-                                : 'Show all dresses',
-                            builder: (_, active) => ColoredBox(
-                              color: active ? kSoft : kWhite,
-                              child: Center(
-                                child: AnimatedRotation(
-                                  turns: thumbsOpen ? 0.5 : 0,
-                                  duration: const Duration(milliseconds: 260),
-                                  child: const Icon(
-                                    Icons.keyboard_arrow_up,
-                                    size: 24,
-                                    color: kBlack,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    itemCount: n,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(width: 8),
+                                    itemBuilder: (context, i) {
+                                      final on = i == current % n;
+                                      return Hoverable(
+                                        onTap: () => onJump(i),
+                                        semanticLabel:
+                                            'Show ${kProducts[i].name}',
+                                        builder: (_, active) =>
+                                            AnimatedContainer(
+                                              duration: const Duration(
+                                                milliseconds: 160,
+                                              ),
+                                              width: 46,
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: BoxDecoration(
+                                                color: on || active
+                                                    ? kSoft
+                                                    : kWhite,
+                                                border: Border.all(
+                                                  color: on ? kBlack : kHair,
+                                                ),
+                                              ),
+                                              child: DressView(
+                                                kProducts[i],
+                                                hanger: false,
+                                              ),
+                                            ),
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                          // The little up arrow: show or hide the thumbnails.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: handle,
+                            child: Hoverable(
+                              onTap: onThumbs,
+                              focusable: false,
+                              semanticLabel: thumbsOpen
+                                  ? 'Hide all dresses'
+                                  : 'Show all dresses',
+                              builder: (_, active) => ColoredBox(
+                                color: active ? kSoft : kWhite,
+                                child: Center(
+                                  child: AnimatedRotation(
+                                    turns: thumbsOpen ? 0.5 : 0,
+                                    duration: const Duration(milliseconds: 260),
+                                    child: const Icon(
+                                      Icons.keyboard_arrow_up,
+                                      size: 24,
+                                      color: kBlack,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 12,
+                            child: Center(
+                              child: Text(
+                                '← SWIPE FOR MORE DRESSES →',
+                                style: mono(
+                                  size: 10,
+                                  color: kMute,
+                                  spacing: 0.1,
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -640,14 +848,6 @@ class _Stage extends StatelessWidget {
     );
   }
 }
-
-/// Where [a] is between [from] and [to] (0 before, 1 after), eased by [curve].
-double _seg(
-  Animation<double> a,
-  double from,
-  double to, [
-  Curve curve = Curves.linear,
-]) => Interval(from, to, curve: curve).transform(a.value);
 
 class _Arrow extends StatelessWidget {
   const _Arrow({required this.left, required this.onTap});
@@ -681,10 +881,118 @@ class _Arrow extends StatelessWidget {
   }
 }
 
-/// Everything about the dress on show: shop, price, size, details, shop details.
+/// A round white button with an icon (the phone's back button).
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hoverable(
+      onTap: onTap,
+      focusable: false,
+      semanticLabel: label,
+      builder: (_, active) => Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: active ? kBlack : kWhite,
+          border: Border.all(color: kBlack),
+        ),
+        child: Icon(icon, size: 22, color: active ? kWhite : kBlack),
+      ),
+    );
+  }
+}
+
+/// The wishlist heart in a round white button.
+class _HeartRound extends StatelessWidget {
+  const _HeartRound(this.product);
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: kWhite,
+        border: Border.all(color: kBlack),
+      ),
+      child: Center(child: HeartButton(product, size: 22)),
+    );
+  }
+}
+
+/// "You may also like": related dresses, a row that scrolls sideways.
+class _Related extends StatelessWidget {
+  const _Related({
+    required this.product,
+    required this.pad,
+    required this.onPick,
+  });
+
+  final Product product;
+  final double pad;
+  final void Function(Product) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final related = relatedTo(product);
+    if (related.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 30, bottom: 40),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: kBlack)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('RELATED DRESSES', style: mono(color: kMute)),
+                const SizedBox(height: 10),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'YOU MAY\nALSO LIKE',
+                    style: display(34, spacing: -0.04, height: 0.92),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          ProductStrip(
+            key: ValueKey('related-${product.id}'),
+            products: related,
+            padding: pad,
+            onPick: onPick,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Everything about the dress on show: shop, price, colour, size, hold it,
+/// details, shop details.
 class _Details extends StatelessWidget {
   const _Details({
-    super.key,
     required this.product,
     required this.wide,
     required this.size,
@@ -706,41 +1014,46 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = product;
     final shop = p.shop;
-    final number = (kProducts.indexOf(p) + 1).toString().padLeft(2, '0');
-    final total = kProducts.length.toString().padLeft(2, '0');
     final onRail = kProducts.where((x) => x.shop.id == shop.id).length;
 
     return Padding(
-      padding: EdgeInsets.all(wide ? 40 : 24),
+      padding: EdgeInsets.fromLTRB(
+        wide ? 40 : 20,
+        wide ? 40 : 22,
+        wide ? 40 : 20,
+        wide ? 24 : 8,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'NO. $number / $total — ${p.toneLabel} dress'.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Hoverable(
-                onTap: () => Navigator.of(context).pop(),
-                semanticLabel: 'Close',
-                builder: (_, active) => Text(
-                  'CLOSE ✕',
-                  style: mono(weight: FontWeight.w600).copyWith(
-                    decoration: TextDecoration.underline,
-                    decorationThickness: active ? 2 : 1,
+          if (wide) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${p.toneLabel} dress'.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mono(),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
+                HeartButton(p, size: 24),
+                const SizedBox(width: 10),
+                Hoverable(
+                  onTap: () => Navigator.of(context).maybePop(),
+                  semanticLabel: 'Close',
+                  builder: (_, active) => Text(
+                    'CLOSE ✕',
+                    style: mono(weight: FontWeight.w600).copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationThickness: active ? 2 : 1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(border: Border.all(color: kBlack)),
@@ -750,12 +1063,25 @@ class _Details extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Text(p.name.toUpperCase(), style: display(wide ? 50 : 40)),
+          Text(p.name.toUpperCase(), style: display(wide ? 50 : 38)),
           const SizedBox(height: 14),
-          Text(
-            inr(p.price),
-            style: mono(size: 22, weight: FontWeight.w600, spacing: 0.02),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              PriceLine(p, size: 22),
+              if (p.onOffer) Tag('${p.offerPercent}% OFF'),
+              if (p.trending) Tag('▲ TRENDING', outline: true),
+            ],
           ),
+          if (p.onOffer) ...[
+            const SizedBox(height: 6),
+            Text(
+              'YOU SAVE ${inr(p.saving)}',
+              style: mono(size: 11, weight: FontWeight.w700, spacing: 0.1),
+            ),
+          ],
           const SizedBox(height: 14),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -880,12 +1206,14 @@ class _Details extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          VButton(
-            label: 'Add to bag — ${inr(p.price)}',
-            onTap: onAdd,
-            inverted: true,
-          ),
+          if (wide) ...[
+            const SizedBox(height: 12),
+            VButton(
+              label: 'Add to cart — ${inr(p.price)}',
+              onTap: onAdd,
+              inverted: true,
+            ),
+          ],
           const SizedBox(height: 30),
           Text('DRESS DETAILS', style: mono(weight: FontWeight.w700)),
           const SizedBox(height: 6),

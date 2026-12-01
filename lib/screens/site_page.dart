@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../data/bag.dart';
+import '../data/wishlist.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
@@ -10,12 +11,16 @@ import '../widgets/logo.dart';
 abstract final class Routes {
   static const home = '/';
   static const collection = '/collection';
+  static const trending = '/trending';
+  static const offers = '/offers';
   static const about = '/about';
-  static const bag = '/bag';
+  static const wishlist = '/wishlist';
+  static const cart = '/cart';
 }
 
-/// Opens one of the pages. From the home page it opens on top (so Back returns
-/// to the home page); between the other pages it replaces the current page.
+/// Opens one of the pages. The bottom bar (phone) and the top bar (desktop)
+/// both work like tabs: going to the home page returns to it, and between the
+/// other pages the current page is replaced, so Back never piles up.
 void goTo(BuildContext context, String route) {
   final current = ModalRoute.of(context)?.settings.name ?? Routes.home;
   if (current == route) {
@@ -27,14 +32,25 @@ void goTo(BuildContext context, String route) {
     return;
   }
   final nav = Navigator.of(context);
-  if (route == Routes.bag || current == Routes.home) {
+  if (route == Routes.home) {
+    var found = false;
+    nav.popUntil((r) {
+      if (r.settings.name == Routes.home) {
+        found = true;
+        return true;
+      }
+      return r.isFirst;
+    });
+    if (!found) nav.pushReplacementNamed(Routes.home);
+  } else if (current == Routes.home) {
     nav.pushNamed(route);
   } else {
     nav.pushReplacementNamed(route);
   }
 }
 
-/// The frame every page shares: the black navbar on top, the footer at the end.
+/// The frame every page shares: the black navbar on top, the footer at the end,
+/// and on a phone the bottom bar (home, collection, wishlist, cart).
 class SitePage extends StatefulWidget {
   const SitePage({
     super.key,
@@ -75,34 +91,36 @@ class _SitePageState extends State<SitePage> {
           controller: _ctrl,
           primary: false,
           slivers: [
-            _NavBar(route: widget.route, gut: gut, width: width),
+            _NavBar(route: widget.route, gut: gut, wide: !isApp(context)),
             ...widget.slivers,
             SliverToBoxAdapter(
               child: _Footer(gut: gut, width: width),
             ),
           ],
         ),
+        bottomNavigationBar: isApp(context)
+            ? _BottomNav(route: widget.route)
+            : null,
       ),
     );
   }
 }
 
-// ───────── Navbar ─────────
+// ───────── Top bar ─────────
 
 class _NavBar extends StatelessWidget {
-  const _NavBar({required this.route, required this.gut, required this.width});
+  const _NavBar({required this.route, required this.gut, required this.wide});
 
   final String route;
   final double gut;
-  final double width;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
-    final wide = width >= 640;
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
-      toolbarHeight: 64,
+      toolbarHeight: wide ? 64 : 56,
       titleSpacing: gut,
       backgroundColor: kBlack,
       foregroundColor: kWhite,
@@ -125,20 +143,48 @@ class _NavBar extends StatelessWidget {
             ),
             const SizedBox(width: 32),
             _NavLink(
+              'Trending',
+              route == Routes.trending,
+              () => goTo(context, Routes.trending),
+            ),
+            const SizedBox(width: 32),
+            _NavLink(
+              'Offers',
+              route == Routes.offers,
+              () => goTo(context, Routes.offers),
+            ),
+            const SizedBox(width: 32),
+            _NavLink(
               'About',
               route == Routes.about,
               () => goTo(context, Routes.about),
             ),
-            const SizedBox(width: 32),
+            const SizedBox(width: 28),
           ],
         ],
       ),
       actions: [
-        if (!wide) ...[_MenuButton(route: route), const SizedBox(width: 10)],
-        _BagButton(
-          active: route == Routes.bag,
-          onTap: () => goTo(context, Routes.bag),
-        ),
+        if (wide) ...[
+          _IconButton(
+            icon: Icons.favorite_border,
+            activeIcon: Icons.favorite,
+            label: 'Wishlist',
+            current: route == Routes.wishlist,
+            count: wishlist,
+            countOf: () => wishlist.count,
+            onTap: () => goTo(context, Routes.wishlist),
+          ),
+          const SizedBox(width: 12),
+          _IconButton(
+            icon: Icons.shopping_cart_outlined,
+            activeIcon: Icons.shopping_cart,
+            label: 'Cart',
+            current: route == Routes.cart,
+            count: bag,
+            countOf: () => bag.count,
+            onTap: () => goTo(context, Routes.cart),
+          ),
+        ],
       ],
     );
   }
@@ -177,40 +223,57 @@ class _NavLink extends StatelessWidget {
   }
 }
 
-class _BagButton extends StatelessWidget {
-  const _BagButton({required this.active, required this.onTap});
+/// A square icon button for the top bar (wishlist, cart) with its count.
+class _IconButton extends StatelessWidget {
+  const _IconButton({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.current,
+    required this.count,
+    required this.countOf,
+    required this.onTap,
+  });
 
-  final bool active; // we are on the bag page
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool current; // we are on this page
+  final Listenable count;
+  final int Function() countOf;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Hoverable(
       onTap: onTap,
-      semanticLabel: 'Open bag',
+      semanticLabel: 'Open $label',
       builder: (_, hover) {
-        final light = hover || active;
+        final light = hover || current;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          width: 46,
+          height: 42,
           decoration: BoxDecoration(
             color: light ? kWhite : kBlack,
             border: Border.all(color: kWhite),
           ),
           child: ListenableBuilder(
-            listenable: bag,
-            builder: (context, _) => Row(
-              mainAxisSize: MainAxisSize.min,
+            listenable: count,
+            builder: (context, _) => Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
               children: [
-                Text(
-                  'BAG',
-                  style: mono(
-                    weight: FontWeight.w600,
-                    color: light ? kBlack : kWhite,
-                  ),
+                Icon(
+                  current ? activeIcon : icon,
+                  size: 22,
+                  color: light ? kBlack : kWhite,
                 ),
-                const SizedBox(width: 10),
-                _Count(bag.count, onDark: !light),
+                Positioned(
+                  top: -8,
+                  right: -8,
+                  child: _Count(countOf(), onDark: !light, show: countOf() > 0),
+                ),
               ],
             ),
           ),
@@ -220,15 +283,17 @@ class _BagButton extends StatelessWidget {
   }
 }
 
-/// The little pill with the bag count; it pops whenever the number changes.
+/// The little pill with a count; it pops whenever the number changes.
 class _Count extends StatelessWidget {
-  const _Count(this.count, {required this.onDark});
+  const _Count(this.count, {required this.onDark, this.show = true});
 
   final int count;
   final bool onDark;
+  final bool show;
 
   @override
   Widget build(BuildContext context) {
+    if (!show) return const SizedBox.shrink();
     return TweenAnimationBuilder<double>(
       key: ValueKey(count),
       tween: Tween(begin: 1.5, end: 1),
@@ -236,18 +301,19 @@ class _Count extends StatelessWidget {
       curve: Curves.easeOutBack,
       builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 22),
-        height: 22,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        constraints: const BoxConstraints(minWidth: 20),
+        height: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 5),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: onDark ? kWhite : kBlack,
+          border: Border.all(color: onDark ? kBlack : kWhite),
           borderRadius: BorderRadius.circular(99),
         ),
         child: Text(
           '$count',
           style: mono(
-            size: 11,
+            size: 10,
             weight: FontWeight.w700,
             spacing: 0,
             color: onDark ? kBlack : kWhite,
@@ -258,73 +324,125 @@ class _Count extends StatelessWidget {
   }
 }
 
-/// The navigation on narrow screens: a menu button that opens the page list.
-class _MenuButton extends StatelessWidget {
-  const _MenuButton({required this.route});
+// ───────── Bottom bar (phone) ─────────
+
+/// The app's tab bar: Home, Collection, Wishlist and Cart.
+class _BottomNav extends StatelessWidget {
+  const _BottomNav({required this.route});
 
   final String route;
 
   @override
   Widget build(BuildContext context) {
-    return Hoverable(
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: kBlack,
-        barrierColor: kBlack.withValues(alpha: 0.6),
-        shape: const RoundedRectangleBorder(),
-        builder: (sheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: kBlack,
+        border: Border(top: BorderSide(color: Color(0x33FFFFFF))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([bag, wishlist]),
+            builder: (context, _) => Row(
               children: [
-                for (final (label, to) in const [
-                  ('Home', Routes.home),
-                  ('Collection', Routes.collection),
-                  ('About', Routes.about),
-                  ('Bag', Routes.bag),
-                ])
-                  Hoverable(
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      goTo(context, to);
-                    },
-                    semanticLabel: label,
-                    builder: (_, active) => Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: const BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: Color(0x33FFFFFF)),
-                        ),
-                      ),
-                      child: Text(
-                        label.toUpperCase(),
-                        style: display(
-                          34,
-                          color: route == to || active
-                              ? kWhite
-                              : const Color(0xFF8A8A8A),
-                          spacing: -0.03,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ),
+                _Tab(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                  current: route == Routes.home,
+                  onTap: () => goTo(context, Routes.home),
+                ),
+                _Tab(
+                  label: 'Collection',
+                  icon: Icons.checkroom_outlined,
+                  activeIcon: Icons.checkroom,
+                  current: route == Routes.collection,
+                  onTap: () => goTo(context, Routes.collection),
+                ),
+                _Tab(
+                  label: 'Wishlist',
+                  icon: Icons.favorite_border,
+                  activeIcon: Icons.favorite,
+                  current: route == Routes.wishlist,
+                  count: wishlist.count,
+                  onTap: () => goTo(context, Routes.wishlist),
+                ),
+                _Tab(
+                  label: 'Cart',
+                  icon: Icons.shopping_cart_outlined,
+                  activeIcon: Icons.shopping_cart,
+                  current: route == Routes.cart,
+                  count: bag.count,
+                  onTap: () => goTo(context, Routes.cart),
+                ),
               ],
             ),
           ),
         ),
       ),
-      semanticLabel: 'Menu',
-      builder: (_, active) => Container(
-        width: 42,
-        height: 40,
-        decoration: BoxDecoration(
-          color: active ? kWhite : kBlack,
-          border: Border.all(color: kWhite),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+    required this.current,
+    required this.onTap,
+    this.count = 0,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+  final bool current;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = current ? kWhite : const Color(0xFF8A8A8A);
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: current,
+        label: count > 0 ? '$label, $count' : label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(current ? activeIcon : icon, size: 24, color: fg),
+                  Positioned(
+                    top: -6,
+                    right: -12,
+                    child: _Count(count, onDark: true, show: count > 0),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label.toUpperCase(),
+                style: mono(
+                  size: 10,
+                  weight: current ? FontWeight.w700 : FontWeight.w500,
+                  spacing: 0.08,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
         ),
-        child: Icon(Icons.menu, size: 20, color: active ? kBlack : kWhite),
       ),
     );
   }
@@ -356,8 +474,11 @@ class _Footer extends StatelessWidget {
             children: [
               for (final (label, to) in const [
                 ('Collection', Routes.collection),
+                ('Trending', Routes.trending),
+                ('Offers', Routes.offers),
                 ('About', Routes.about),
-                ('Bag', Routes.bag),
+                ('Wishlist', Routes.wishlist),
+                ('Cart', Routes.cart),
               ])
                 Hoverable(
                   onTap: () => goTo(context, to),

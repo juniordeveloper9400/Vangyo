@@ -294,7 +294,7 @@ class DressPainter extends CustomPainter {
     canvas.scale(size.width / box.width);
     canvas.translate(0, -box.top);
 
-    if (hanger) paintHangerUnits(canvas);
+    if (hanger) paintHangerUnits(canvas, part: HangerPart.back);
 
     // Body.
     canvas.drawPath(shape.path, Paint()..color = fill);
@@ -345,6 +345,7 @@ class DressPainter extends CustomPainter {
       4,
     );
 
+    if (hanger) paintHangerUnits(canvas, part: HangerPart.front);
     canvas.restore();
   }
 
@@ -598,9 +599,47 @@ class DressRaster {
     final shoulder = span(top + (0.02 * dh).round());
     if (neck == null || shoulder == null) return HangerFit.standard;
 
+    // The neck opening is a bit narrower than the top row of the photo.
+    final topRow = span(top + math.max(1, (0.006 * dh).round()))!;
+
+    // A wide-open neck with only thin straps: little of the photo is opaque
+    // between the shoulders, so the hanger arms should show there.
+    var covered = 0;
+    var total = 0;
+    final mid = (neck.$1 + neck.$2) ~/ 2;
+    final half = (0.12 * w).round();
+    for (
+      var y = top + (0.03 * dh).round();
+      y < top + (0.07 * dh).round();
+      y++
+    ) {
+      for (var x = math.max(0, mid - half); x < math.min(w, mid + half); x++) {
+        total++;
+        if (bd.getUint8((y * w + x) * 4 + 3) > 128) covered++;
+      }
+    }
+    final open = total > 0 && covered / total < 0.45;
+
+    // The dress's top edge, column by column.
+    const columns = 49;
+    final edge = <double>[];
+    for (var i = 0; i < columns; i++) {
+      final x = ((i / (columns - 1)) * (w - 1)).round();
+      var row = -1;
+      for (var y = 0; y < h && row < 0; y++) {
+        if (bd.getUint8((y * w + x) * 4 + 3) > 128) row = y;
+      }
+      edge.add(row < 0 ? 1.0 : row / h);
+    }
     return HangerFit(
+      open: open,
+      top: edge,
+      neckHalf: (0.4 * (topRow.$2 - topRow.$1) / w).clamp(0.05, 0.12),
       neckX: ((neck.$1 + neck.$2) / 2 / w).clamp(0.3, 0.7),
-      armHalf: (0.42 * (shoulder.$2 - shoulder.$1) / w).clamp(0.07, 0.3),
+      armHalf: ((open ? 0.47 : 0.42) * (shoulder.$2 - shoulder.$1) / w).clamp(
+        0.07,
+        0.3,
+      ),
     );
   }
 
@@ -724,14 +763,16 @@ class DressView extends StatelessWidget {
 }
 
 class _HangerPainter extends CustomPainter {
-  const _HangerPainter();
+  const _HangerPainter(this.part);
+
+  final HangerPart part;
 
   @override
   void paint(Canvas canvas, Size size) =>
-      DressPainter.paintHanger(canvas, size);
+      paintVangyoHanger(canvas, size, part: part);
 
   @override
-  bool shouldRepaint(_HangerPainter old) => false;
+  bool shouldRepaint(_HangerPainter old) => old.part != part;
 }
 
 /// A still photo, hanging from the drawn hanger (the photo covers the arms).
@@ -759,7 +800,7 @@ class _Photo extends StatelessWidget {
           children: [
             if (hanger)
               const Positioned.fill(
-                child: CustomPaint(painter: _HangerPainter()),
+                child: CustomPaint(painter: _HangerPainter(HangerPart.back)),
               ),
             if (light)
               Positioned(
@@ -801,6 +842,10 @@ class _Photo extends StatelessWidget {
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
+            if (hanger)
+              const Positioned.fill(
+                child: CustomPaint(painter: _HangerPainter(HangerPart.front)),
+              ),
           ],
         );
       },
@@ -912,9 +957,15 @@ class _FlowPainter extends CustomPainter {
     // Slide the dress sideways so its neckline is right under the hook.
     final dest = Rect.fromLTWH(100 * s - fit.neckX * w, region.top, w, h);
 
-    // The hanger first, with its arms inside this dress's shoulders; the dress
-    // is drawn over it.
-    paintVangyoHanger(canvas, size, dress: dest, fit: fit);
+    // The hanger's arms go behind the dress, inside its shoulders; the hook and
+    // neck block go in front (below), sunk into the neck opening.
+    paintVangyoHanger(
+      canvas,
+      size,
+      dress: dest,
+      fit: fit,
+      part: HangerPart.back,
+    );
 
     final live = wind;
     final t = live?.time ?? 0;
@@ -984,6 +1035,14 @@ class _FlowPainter extends CustomPainter {
     }
     canvas.drawVertices(verts, BlendMode.srcOver, Paint()..shader = shader);
     verts.dispose();
+
+    paintVangyoHanger(
+      canvas,
+      size,
+      dress: dest,
+      fit: fit,
+      part: HangerPart.front,
+    );
   }
 
   @override

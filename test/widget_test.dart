@@ -17,7 +17,9 @@ void main() {
 
     expect(find.text('VANGYO'), findsWidgets);
     expect(find.text('PICK IT\nOFF THE RAIL.'), findsOneWidget);
-    expect(find.text('BAG'), findsOneWidget);
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsWidgets);
+    expect(find.text('BAG'), findsNothing);
   });
 
   testWidgets('bag keeps lines per size', (tester) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bag.dart';
 import '../data/products.dart';
+import '../data/wishlist.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'dress.dart';
@@ -13,15 +14,17 @@ class ProductCard extends StatelessWidget {
     required this.product,
     required this.index,
     required this.cols,
-    required this.number,
     required this.onTap,
+    this.showTrend = true,
   });
 
   final Product product;
   final int index;
   final int cols;
-  final int number;
   final VoidCallback onTap;
+
+  /// Show the TRENDING tag (off on the Trending page, where every dress is).
+  final bool showTrend;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,10 @@ class ProductCard extends StatelessWidget {
           child: Hoverable(
             onTap: onTap,
             semanticLabel:
-                '${product.name}, ${inr(product.price)}, ${product.toneLabel}, ${product.shop.name}',
+                '${product.name}, ${inr(product.price)}'
+                '${product.onOffer ? ', ${product.offerPercent} percent off' : ''}'
+                '${showTrend && product.trending ? ', trending' : ''}'
+                ', ${product.toneLabel}, ${product.shop.name}',
             builder: (context, active) => AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               padding: compact
@@ -60,17 +66,43 @@ class ProductCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          number.toString().padLeft(2, '0'),
-                          style: mono(size: 11),
+                        Flexible(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (product.onOffer)
+                                Tag(
+                                  compact
+                                      ? '−${product.offerPercent}%'
+                                      : '${product.offerPercent}% OFF',
+                                  inverted: active,
+                                ),
+                              if (showTrend && product.trending)
+                                Tag(
+                                  compact ? '▲' : '▲ TRENDING',
+                                  inverted: active,
+                                  outline: true,
+                                ),
+                            ],
+                          ),
                         ),
                         ListenableBuilder(
                           listenable: bag,
-                          builder: (_, _) => Text(
-                            bag.contains(product) ? '✓ IN BAG' : '',
-                            style: mono(size: 11),
-                          ),
+                          builder: (_, _) => bag.contains(product)
+                              ? Padding(
+                                  padding: const EdgeInsets.only(right: 4),
+                                  child: Icon(
+                                    Icons.shopping_cart,
+                                    size: 15,
+                                    semanticLabel: 'In your cart',
+                                    color: active ? kWhite : kBlack,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
+                        HeartButton(product, color: active ? kWhite : kBlack),
                       ],
                     ),
                     Expanded(
@@ -112,14 +144,7 @@ class ProductCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        inr(product.price),
-                        style: mono(
-                          size: 12,
-                          weight: FontWeight.w600,
-                          spacing: 0,
-                        ),
-                      ),
+                      PriceLine(product, size: 12),
                       const SizedBox(height: 2),
                       Opacity(
                         opacity: 0.6,
@@ -149,14 +174,7 @@ class ProductCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Text(
-                            inr(product.price),
-                            style: mono(
-                              size: 15,
-                              weight: FontWeight.w600,
-                              spacing: 0,
-                            ),
-                          ),
+                          PriceLine(product, size: 15),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -183,6 +201,139 @@ class ProductCard extends StatelessWidget {
                       ),
                     ],
                   ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The price, with the old price struck through when the dress is on offer.
+class PriceLine extends StatelessWidget {
+  const PriceLine(this.product, {super.key, this.size = 15, this.color});
+
+  final Product product;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = mono(
+      size: size,
+      weight: FontWeight.w600,
+      spacing: 0,
+      color: color,
+    );
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          TextSpan(text: inr(product.price)),
+          if (product.onOffer)
+            TextSpan(
+              text: '  ${inr(product.mrp!)}',
+              style: base.copyWith(
+                fontSize: size * 0.82,
+                fontWeight: FontWeight.w400,
+                decoration: TextDecoration.lineThrough,
+                decorationThickness: 1.5,
+              ),
+            ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// A little label: solid black, or outlined. [inverted] flips it for use on a
+/// black background (a hovered card).
+class Tag extends StatelessWidget {
+  const Tag(
+    this.label, {
+    super.key,
+    this.inverted = false,
+    this.outline = false,
+  });
+
+  final String label;
+  final bool inverted;
+  final bool outline;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = inverted ? kWhite : kBlack;
+    final bg = inverted ? kBlack : kWhite;
+    final filled = !outline;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: filled ? fg : bg,
+        border: Border.all(color: fg),
+      ),
+      child: Text(
+        label,
+        style: mono(
+          size: 10,
+          weight: FontWeight.w700,
+          spacing: 0.08,
+          color: filled ? bg : fg,
+        ),
+      ),
+    );
+  }
+}
+
+/// The heart that saves a dress to the wishlist. Taps on it do not open the dress.
+class HeartButton extends StatelessWidget {
+  const HeartButton(
+    this.product, {
+    super.key,
+    this.color = kBlack,
+    this.size = 22,
+  });
+
+  final Product product;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: wishlist,
+      builder: (context, _) {
+        final saved = wishlist.has(product);
+        return Semantics(
+          button: true,
+          label: saved
+              ? 'Remove ${product.name} from wishlist'
+              : 'Save ${product.name} to wishlist',
+          excludeSemantics: true,
+          onTap: () => wishlist.toggle(product),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => wishlist.toggle(product),
+              child: SizedBox(
+                width: size + 14,
+                height: size + 14,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    transitionBuilder: (child, anim) =>
+                        ScaleTransition(scale: anim, child: child),
+                    child: Icon(
+                      saved ? Icons.favorite : Icons.favorite_border,
+                      key: ValueKey(saved),
+                      size: size,
+                      color: color,
+                    ),
+                  ),
                 ),
               ),
             ),

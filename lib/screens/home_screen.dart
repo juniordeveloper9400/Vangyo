@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hanging_banner.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_strip.dart';
 import 'product_sheet.dart';
 import 'site_page.dart';
 
@@ -18,10 +19,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scroll = ScrollController();
+  final ScrollController _offerScroll = ScrollController();
+  final ScrollController _trendScroll = ScrollController();
 
   @override
   void dispose() {
     _scroll.dispose();
+    _offerScroll.dispose();
+    _trendScroll.dispose();
     super.dispose();
   }
 
@@ -33,7 +38,21 @@ class _HomeScreenState extends State<HomeScreen> {
     context,
     p,
     origin: origin,
-    onViewBag: () => goTo(context, Routes.bag),
+    onViewCart: () => goTo(context, Routes.cart),
+    onClosing: onClosing,
+  );
+
+  /// From the banner: the dress opens hanging on its rope and hanger.
+  void _pickFromBanner(
+    Product p,
+    Offset origin,
+    Offset? Function(Product) onClosing,
+  ) => showProductSheet(
+    context,
+    p,
+    origin: origin,
+    hanger: true,
+    onViewCart: () => goTo(context, Routes.cart),
     onClosing: onClosing,
   );
 
@@ -104,7 +123,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 product: featured[i],
                 index: i,
                 cols: 2,
-                number: kProducts.indexOf(featured[i]) + 1,
                 onTap: () => _pick(featured[i]),
               ),
             ),
@@ -126,8 +144,88 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverToBoxAdapter(
           child: SizedBox(height: (width * 0.08).clamp(48.0, 110.0)),
         ),
+        if (kOffers.isNotEmpty)
+          SliverToBoxAdapter(child: _offers(context, gut, width)),
+        if (kTrending.isNotEmpty)
+          SliverToBoxAdapter(child: _trending(context, gut, width)),
         SliverToBoxAdapter(child: _aboutTeaser(context, gut, width)),
       ],
+    );
+  }
+
+  /// Black band: the dresses on offer, biggest saving first.
+  Widget _offers(BuildContext context, double gut, double width) {
+    final pad = (width * 0.07).clamp(48.0, 100.0);
+    return Container(
+      color: kBlack,
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(0, pad, 0, pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: gut),
+            child: Reveal(
+              child: SectionHead(
+                kicker:
+                    'OFFERS — UP TO ${kOffers.first.offerPercent}% OFF · ${kOffers.length} DRESSES',
+                title: 'ON OFFER\nRIGHT NOW',
+                onDark: true,
+                scroll: _offerScroll,
+                action: OnDarkButton(
+                  'All offers',
+                  () => goTo(context, Routes.offers),
+                  outline: true,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+          ProductStrip(
+            products: kOffers,
+            padding: gut,
+            controller: _offerScroll,
+            onDark: true,
+            onPick: _pick,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// White band: the trending dresses, ranked.
+  Widget _trending(BuildContext context, double gut, double width) {
+    final pad = (width * 0.07).clamp(48.0, 100.0);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(0, pad, 0, pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: gut),
+            child: Reveal(
+              child: SectionHead(
+                kicker: 'TRENDING — MOST PICKED THIS WEEK',
+                title: 'TRENDING\nNOW',
+                scroll: _trendScroll,
+                action: VButton(
+                  label: 'All trending',
+                  expand: false,
+                  onTap: () => goTo(context, Routes.trending),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+          ProductStrip(
+            products: kTrending,
+            padding: gut,
+            controller: _trendScroll,
+            showTrend: false,
+            onPick: _pick,
+          ),
+        ],
+      ),
     );
   }
 
@@ -274,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   SizedBox(height: (width * 0.04).clamp(20.0, 44.0)),
-                  HangingBanner(onPick: _pick, pageScroll: _scroll),
+                  HangingBanner(onPick: _pickFromBanner, pageScroll: _scroll),
                   Padding(
                     padding: EdgeInsets.fromLTRB(gut, 0, gut, 22),
                     child: ExcludeSemantics(
@@ -309,6 +407,8 @@ class _Ticker extends StatelessWidget {
 
   static const _items = [
     "Perinthalmanna's dress shops, one rail",
+    '✕',
+    'Offers on selected dresses',
     '✕',
     'Call the shop to hold your dress',
     '✕',

@@ -48,6 +48,10 @@ TextStyle display(
   color: color,
 );
 
+/// True on a phone-sized window: the app layout, with a bottom tab bar and
+/// full-screen dress pages instead of the website's top links.
+bool isApp(BuildContext context) => MediaQuery.sizeOf(context).width < 800;
+
 /// Horizontal page gutter that scales with the window.
 double gutterOf(BuildContext context) =>
     (MediaQuery.sizeOf(context).width * 0.035).clamp(16.0, 48.0);

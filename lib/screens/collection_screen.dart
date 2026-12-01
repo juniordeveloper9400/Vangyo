@@ -29,7 +29,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     context,
     p,
     origin: origin,
-    onViewBag: () => goTo(context, Routes.bag),
+    onViewCart: () => goTo(context, Routes.cart),
     onClosing: onClosing,
   );
 
@@ -64,7 +64,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 product: products[i],
                 index: i,
                 cols: 2,
-                number: kProducts.indexOf(products[i]) + 1,
                 onTap: () => _pick(products[i]),
               ),
             ),

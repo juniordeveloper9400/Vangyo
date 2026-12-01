@@ -67,6 +67,8 @@ class Product {
     required this.type,
     this.sizes = kSizes,
     this.colourName,
+    this.mrp,
+    this.trend,
   });
 
   /// Also the photo's file name: `assets/dresses/` + id + `.png`, `.jpg` or `.webp`.
@@ -97,6 +99,24 @@ class Product {
 
   /// Shown instead of "White"/"Black" when set.
   final String? colourName;
+
+  /// The price before the offer, in rupees. Set it and the dress is on offer
+  /// ([price] is then the offer price). PLACEHOLDER - edit with the shops' real offers.
+  final int? mrp;
+
+  /// 1 = the most-picked dress this week. Set it and the dress is trending.
+  /// PLACEHOLDER - edit with what is really selling.
+  final int? trend;
+
+  bool get onOffer => mrp != null && mrp! > price;
+
+  /// Whole-number percentage off, e.g. 25.
+  int get offerPercent => onOffer ? ((mrp! - price) * 100 / mrp!).round() : 0;
+
+  /// Rupees saved.
+  int get saving => onOffer ? mrp! - price : 0;
+
+  bool get trending => trend != null;
 
   /// e.g. VG-03: what you tell the shop when you call to hold the dress.
   String get styleNo =>
@@ -130,6 +150,7 @@ const List<Product> kProducts = [
       DressColour('Black', Color(0xFF111111)),
     ],
     type: DressType.midi,
+    trend: 2,
   ),
   Product(
     id: 'pink-floral',
@@ -150,6 +171,8 @@ const List<Product> kProducts = [
       DressColour('Cream floral', Color(0xFFEFE3CF)),
     ],
     type: DressType.midi,
+    mrp: 2799,
+    trend: 3,
     sizes: ['S', 'M', 'L', 'XL'],
   ),
   Product(
@@ -171,6 +194,7 @@ const List<Product> kProducts = [
       DressColour('Sage floral', Color(0xFFA9BFA2)),
     ],
     type: DressType.midi,
+    trend: 1,
   ),
   Product(
     id: 'gingham-doll',
@@ -191,6 +215,7 @@ const List<Product> kProducts = [
       DressColour('Red gingham', Color(0xFFC0392B)),
     ],
     type: DressType.mini,
+    mrp: 2399,
     sizes: ['XS', 'S', 'M', 'L'],
   ),
   Product(
@@ -212,6 +237,7 @@ const List<Product> kProducts = [
       DressColour('Black', Color(0xFF111111)),
     ],
     type: DressType.maxi,
+    mrp: 3499,
     sizes: ['S', 'M', 'L', 'XL'],
   ),
   Product(
@@ -233,6 +259,8 @@ const List<Product> kProducts = [
       DressColour('Red stripe', Color(0xFFC0392B)),
     ],
     type: DressType.midi,
+    mrp: 1999,
+    trend: 5,
     sizes: ['XS', 'S', 'M', 'L'],
   ),
   Product(
@@ -254,6 +282,7 @@ const List<Product> kProducts = [
       DressColour('Wine polka', Color(0xFF6D1F36)),
     ],
     type: DressType.mini,
+    mrp: 2199,
   ),
   Product(
     id: 'polka-midi',
@@ -274,6 +303,7 @@ const List<Product> kProducts = [
       DressColour('Maroon polka', Color(0xFF7A2230)),
     ],
     type: DressType.midi,
+    mrp: 2499,
     sizes: ['S', 'M', 'L', 'XL'],
   ),
   Product(
@@ -294,6 +324,7 @@ const List<Product> kProducts = [
       DressColour('Olive', Color(0xFF5E6444)),
     ],
     type: DressType.bodycon,
+    trend: 4,
     sizes: ['XS', 'S', 'M', 'L'],
   ),
   Product(
@@ -314,9 +345,35 @@ const List<Product> kProducts = [
       DressColour('Black', Color(0xFF111111)),
     ],
     type: DressType.shirt,
+    mrp: 1599,
     sizes: ['S', 'M', 'L', 'XL'],
   ),
 ];
+
+/// The dresses on offer, biggest saving first.
+final List<Product> kOffers = [...kProducts.where((p) => p.onOffer)]
+  ..sort((a, b) => b.offerPercent.compareTo(a.offerPercent));
+
+/// The trending dresses, number 1 first.
+final List<Product> kTrending = [...kProducts.where((p) => p.trending)]
+  ..sort((a, b) => a.trend!.compareTo(b.trend!));
+
+/// Dresses to suggest under [p]: the same shop first, then the same kind of
+/// dress, then the same colour. Never [p] itself.
+List<Product> relatedTo(Product p, {int max = 6}) {
+  int score(Product o) =>
+      (o.shop.id == p.shop.id ? 4 : 0) +
+      (o.type == p.type ? 2 : 0) +
+      (o.tone == p.tone ? 1 : 0);
+  final others = [
+    for (final o in kProducts)
+      if (o.id != p.id) o,
+  ];
+  final ranked = [
+    for (var i = 0; i < others.length; i++) (others[i], score(others[i]), i),
+  ]..sort((a, b) => b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3));
+  return [for (final r in ranked.take(max)) r.$1];
+}
 
 /// Formats rupees the Indian way: ₹1,299 and ₹1,25,000 (lakh grouping).
 String inr(int amount) {

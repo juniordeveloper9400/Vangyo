@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'screens/about_screen.dart';
-import 'screens/bag_screen.dart';
+import 'screens/cart_screen.dart';
 import 'screens/collection_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/showcase_screen.dart';
+import 'screens/wishlist_screen.dart';
 import 'screens/site_page.dart';
 import 'theme.dart';
 import 'widgets/dress.dart';
@@ -27,8 +29,11 @@ class VangyoApp extends StatelessWidget {
     final path = Uri.tryParse(settings.name ?? '/')?.path ?? '/';
     final (name, page) = switch (path) {
       Routes.collection => (Routes.collection, const CollectionScreen()),
+      Routes.trending => (Routes.trending, const TrendingScreen()),
+      Routes.offers => (Routes.offers, const OffersScreen()),
       Routes.about => (Routes.about, const AboutScreen()),
-      Routes.bag => (Routes.bag, const BagScreen()),
+      Routes.cart => (Routes.cart, const CartScreen()),
+      Routes.wishlist => (Routes.wishlist, const WishlistScreen()),
       _ => (Routes.home, const HomeScreen()),
     };
     return PageRouteBuilder<void>(

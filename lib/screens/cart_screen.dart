@@ -9,21 +9,21 @@ import '../widgets/common.dart';
 import '../widgets/dress.dart';
 import 'site_page.dart';
 
-/// The bag, as a page: the dresses grouped by shop on the left, a summary on the right.
-class BagScreen extends StatelessWidget {
-  const BagScreen({super.key});
+/// The cart, as a page: the dresses grouped by shop on the left, a summary on the right.
+class CartScreen extends StatelessWidget {
+  const CartScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const SitePage(
-      route: Routes.bag,
-      slivers: [SliverToBoxAdapter(child: _BagBody())],
+      route: Routes.cart,
+      slivers: [SliverToBoxAdapter(child: _CartBody())],
     );
   }
 }
 
-class _BagBody extends StatelessWidget {
-  const _BagBody();
+class _CartBody extends StatelessWidget {
+  const _CartBody();
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +46,7 @@ class _BagBody extends StatelessWidget {
             Semantics(
               header: true,
               child: Text(
-                'YOUR BAG',
+                'YOUR CART',
                 style: display(
                   (width * 0.07).clamp(40.0, 88.0),
                   spacing: -0.04,
@@ -84,7 +84,7 @@ class _BagBody extends StatelessWidget {
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [summary, const SizedBox(height: 8), list],
+                    children: [list, const SizedBox(height: 28), summary],
                   );
                 },
               ),
@@ -161,9 +161,9 @@ class _Summary extends StatelessWidget {
           Center(
             child: Hoverable(
               onTap: bag.clear,
-              semanticLabel: 'Empty the bag',
+              semanticLabel: 'Empty the cart',
               builder: (_, active) => Text(
-                'EMPTY THE BAG',
+                'EMPTY THE CART',
                 style: mono(size: 11, weight: FontWeight.w600).copyWith(
                   decoration: TextDecoration.underline,
                   decorationThickness: active ? 2 : 1,
@@ -185,7 +185,7 @@ class _Summary extends StatelessWidget {
   );
 }
 
-/// The bag, one block per shop: its dresses, and a button to call it and hold them.
+/// The cart, one block per shop: its dresses, and a button to call it and hold them.
 List<Widget> _groups(BuildContext context) {
   final shops = <Shop>[];
   for (final l in bag.lines) {
