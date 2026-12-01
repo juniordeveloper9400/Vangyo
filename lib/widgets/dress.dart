@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 
 import '../data/products.dart';
 import '../theme.dart';
+import 'hanger.dart';
 
 /// Geometry of one dress silhouette, in the painter's 200-wide space.
 class _Shape {
@@ -293,7 +294,7 @@ class DressPainter extends CustomPainter {
     canvas.scale(size.width / box.width);
     canvas.translate(0, -box.top);
 
-    if (hanger) _paintHanger(canvas);
+    if (hanger) paintHangerUnits(canvas);
 
     // Body.
     canvas.drawPath(shape.path, Paint()..color = fill);
@@ -348,70 +349,12 @@ class DressPainter extends CustomPainter {
   }
 
   /// Paints just the hanger, in a canvas of the given size (hanger layout).
-  static void paintHanger(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / hangerBox.width);
-    canvas.translate(0, -hangerBox.top);
-    _paintHanger(canvas);
-    canvas.restore();
-  }
-
-  /// Ring, hook and a short pair of shoulders. The dress is drawn over this,
-  /// so only the top of the hanger is ever visible.
-  static void _paintHanger(Canvas canvas) {
-    // A chrome wire hanger: a swivel hook curled round the rail, a neck and
-    // two sloping shoulder arms. Silver is faked with three stacked strokes
-    // (dark edge, mid metal, bright highlight).
-    const hook = Offset(
-      100,
-      -14,
-    ); // the rail runs through the middle of the hook
-    final wire = Path()
-      ..moveTo(100, 7)
-      ..lineTo(100, hook.dy + 8)
-      ..arcTo(
-        Rect.fromCircle(center: hook, radius: 8),
-        math.pi / 2,
-        math.pi * 1.62,
-        false,
-      )
-      ..moveTo(100, 7)
-      ..quadraticBezierTo(78, 9, 50, 29)
-      ..moveTo(100, 7)
-      ..quadraticBezierTo(122, 9, 150, 29);
-
-    void stroke(double w, Color c, [Offset shift = Offset.zero]) {
-      canvas.drawPath(
-        wire.shift(shift),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round
-          ..color = c,
-      );
-    }
-
-    stroke(4.4, const Color(0xFF50565E));
-    stroke(3.2, const Color(0xFFB4BAC2));
-    stroke(1.2, const Color(0xFFFAFCFF), const Offset(-0.5, -0.6));
-
-    // Swivel collar where the hook meets the neck.
-    const collar = Rect.fromLTWH(96.5, -3, 7, 9);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(collar, const Radius.circular(2)),
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [
-            Color(0xFF6A7078),
-            Color(0xFFF2F5F8),
-            Color(0xFF8E959D),
-            Color(0xFF50565E),
-          ],
-          stops: [0, 0.35, 0.7, 1],
-        ).createShader(collar),
-    );
-  }
+  static void paintHanger(
+    Canvas canvas,
+    Size size, {
+    Rect? dress,
+    HangerFit fit = HangerFit.standard,
+  }) => paintVangyoHanger(canvas, size, dress: dress, fit: fit);
 
   /// Shape-specific extras: buttons, ties, tiers, collars…
   static void _paintDetails(Canvas c, Silhouette s, Color ink, Paint fine) {
@@ -615,6 +558,52 @@ class DressRaster {
 
   static ui.Image? peek(Product p) => _done[p.id];
 
+  // Where each dress's neck and shoulders are, measured from its photo, so the
+  // hanger can sit exactly inside it.
+  static final Map<String, HangerFit> _fits = {};
+
+  static HangerFit fitOf(Product p) => _fits[p.id] ?? HangerFit.standard;
+
+  static Future<HangerFit> _measure(ui.Image img) async {
+    final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (bd == null) return HangerFit.standard;
+    final w = img.width;
+    final h = img.height;
+
+    // The first and last opaque pixel of a row, or null if the row is empty.
+    (int, int)? span(int y) {
+      var l = -1;
+      var r = -1;
+      for (var x = 0; x < w; x++) {
+        if (bd.getUint8((y * w + x) * 4 + 3) > 128) {
+          if (l < 0) l = x;
+          r = x;
+        }
+      }
+      return l < 0 ? null : (l, r);
+    }
+
+    var top = 0;
+    while (top < h && span(top) == null) {
+      top++;
+    }
+    var bottom = h - 1;
+    while (bottom > top && span(bottom) == null) {
+      bottom--;
+    }
+    final dh = bottom - top;
+    if (dh < 40) return HangerFit.standard;
+
+    final neck = span(top + math.max(1, (0.006 * dh).round()));
+    final shoulder = span(top + (0.02 * dh).round());
+    if (neck == null || shoulder == null) return HangerFit.standard;
+
+    return HangerFit(
+      neckX: ((neck.$1 + neck.$2) / 2 / w).clamp(0.3, 0.7),
+      armHalf: (0.42 * (shoulder.$2 - shoulder.$1) / w).clamp(0.07, 0.3),
+    );
+  }
+
   // One shader per dress, shared by every copy on the rail and never disposed.
   // (Disposing a per-widget shader while an earlier frame still drew with it
   // made CanvasKit throw "SkImage was disposed".)
@@ -658,6 +647,7 @@ class DressRaster {
         );
         final frame = await codec.getNextFrame();
         codec.dispose();
+        _fits[p.id] = await _measure(frame.image);
         return frame.image;
       }
       final rec = ui.PictureRecorder();
@@ -720,11 +710,10 @@ class DressView extends StatelessWidget {
     return RepaintBoundary(
       child: AspectRatio(
         aspectRatio: DressPainter.aspect(hanger),
-        child: (wind != null && hanger)
+        child: (photo != null && hanger)
             ? _FlowDress(
                 product: product,
-                wind: wind!,
-                photo: photo != null,
+                wind: wind,
                 light: light,
                 fallback: still,
               )
@@ -826,14 +815,14 @@ class _FlowDress extends StatefulWidget {
   const _FlowDress({
     required this.product,
     required this.wind,
-    required this.photo,
     required this.light,
     required this.fallback,
   });
 
   final Product product;
-  final Wind wind;
-  final bool photo;
+
+  /// null = hanging still (the dresses packed side-on on the rail).
+  final Wind? wind;
   final bool light;
   final Widget fallback;
 
@@ -869,7 +858,7 @@ class _FlowDressState extends State<_FlowDress> {
         image: _image!,
         shader: _shader!,
         wind: widget.wind,
-        photo: widget.photo,
+        fit: DressRaster.fitOf(widget.product),
         light: widget.light,
         phase: kProducts.indexOf(widget.product) * 1.9,
       ),
@@ -898,41 +887,42 @@ class _FlowPainter extends CustomPainter {
     required this.image,
     required this.shader,
     required this.wind,
-    required this.photo,
+    required this.fit,
     required this.light,
     required this.phase,
   }) : super(repaint: wind);
 
   final ui.Image image;
   final ui.ImageShader shader;
-  final Wind wind;
-  final bool photo;
+  final Wind? wind; // null: no wind, the dress hangs still
+  final HangerFit fit;
   final bool light;
   final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
-    DressPainter.paintHanger(canvas, size);
-
     // Where the dress sits under the hanger (see the 200 x 350 layout).
     final s = size.width / 200;
-    final region = photo
-        ? Rect.fromLTWH(0, 52 * s, 200 * s, 288 * s)
-        : Rect.fromLTWH(0, 40 * s, 200 * s, 300 * s);
+    final region = Rect.fromLTWH(0, 52 * s, 200 * s, 288 * s);
     final iw = image.width.toDouble();
     final ih = image.height.toDouble();
     final k = math.min(region.width / iw, region.height / ih);
-    final dest = Rect.fromLTWH(
-      region.left + (region.width - iw * k) / 2,
-      region.top,
-      iw * k,
-      ih * k,
-    );
+    final w = iw * k;
+    final h = ih * k;
+    // Slide the dress sideways so its neckline is right under the hook.
+    final dest = Rect.fromLTWH(100 * s - fit.neckX * w, region.top, w, h);
 
-    final t = wind.time;
-    final gust = (wind.speed.abs() / 650).clamp(0.0, 1.0);
+    // The hanger first, with its arms inside this dress's shoulders; the dress
+    // is drawn over it.
+    paintVangyoHanger(canvas, size, dress: dest, fit: fit);
+
+    final live = wind;
+    final t = live?.time ?? 0;
+    final gust = live == null ? 0.0 : (live.speed.abs() / 650).clamp(0.0, 1.0);
     final amp = dest.width * (0.011 + 0.05 * gust);
-    final shear = -wind.sway * math.pi / 180 * dest.height * 0.35;
+    final shear = live == null
+        ? 0.0
+        : -live.sway * math.pi / 180 * dest.height * 0.35;
     final cx = dest.center.dx;
     final ph = t * (3.0 + 1.4 * gust) + phase;
 
@@ -948,15 +938,18 @@ class _FlowPainter extends CustomPainter {
         final bx = dest.left + u * dest.width;
         final by = dest.top + v * dest.height;
 
-        final wave =
-            (math.sin(ph + v * 6 + u * 2.6) +
-                0.5 * math.sin(ph * 0.6 + v * 3.1 - u * 1.8)) *
-            amp *
-            e;
-        final billow =
-            1 + math.sin(ph * 0.8 + v * 4 + 1.3) * (0.012 + 0.035 * gust) * e;
-        final lift =
-            (0.5 + 0.5 * math.sin(ph * 1.1 + u * 5)) * amp * 0.35 * e * v;
+        final wave = live == null
+            ? 0.0
+            : (math.sin(ph + v * 6 + u * 2.6) +
+                      0.5 * math.sin(ph * 0.6 + v * 3.1 - u * 1.8)) *
+                  amp *
+                  e;
+        final billow = live == null
+            ? 1.0
+            : 1 + math.sin(ph * 0.8 + v * 4 + 1.3) * (0.012 + 0.035 * gust) * e;
+        final lift = live == null
+            ? 0.0
+            : (0.5 + 0.5 * math.sin(ph * 1.1 + u * 5)) * amp * 0.35 * e * v;
 
         pos[n] = cx + (bx - cx) * billow + shear * e + wave;
         pos[n + 1] = by - lift;
@@ -997,7 +990,7 @@ class _FlowPainter extends CustomPainter {
   bool shouldRepaint(_FlowPainter old) =>
       old.image != image ||
       old.shader != shader ||
-      old.photo != photo ||
+      old.fit != fit ||
       old.light != light ||
       old.phase != phase;
 }
