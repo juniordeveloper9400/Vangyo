@@ -79,7 +79,7 @@ void main() {
     expect(find.text('NOTHING HERE YET'), findsOneWidget);
   });
 
-  testWidgets('phone: bottom tab bar, no menu button, wishlist heart works', (
+  testWidgets('phone: favorites in the bottom bar, cart at the top right', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -90,10 +90,14 @@ void main() {
     await settle(tester, 3000);
 
     // The four tabs are there and there is no hamburger menu.
-    for (final t in ['HOME', 'COLLECTION', 'CART', 'SIGN IN']) {
+    for (final t in ['HOME', 'COLLECTION', 'FAVORITES', 'SIGN IN']) {
       expect(find.text(t), findsOneWidget);
     }
     expect(find.byIcon(Icons.menu), findsNothing);
+    // The cart is the icon at the top right, not a tab; no heart up there.
+    expect(find.text('CART'), findsNothing);
+    expect(find.bySemanticsLabel('Open Cart'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open Wishlist'), findsNothing);
 
     await tester.tap(find.text('COLLECTION'));
     await settle(tester);
@@ -102,7 +106,7 @@ void main() {
     // Save a dress with its heart, then find it on the wishlist tab.
     await tester.tap(find.byType(HeartButton).first);
     await settle(tester, 300);
-    await tester.tap(find.bySemanticsLabel('Open Wishlist'));
+    await tester.tap(find.text('FAVORITES'));
     await settle(tester);
     expect(find.text('1 DRESS SAVED'), findsOneWidget);
   });

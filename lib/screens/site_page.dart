@@ -53,7 +53,7 @@ void goTo(BuildContext context, String route) {
 }
 
 /// The frame every page shares: a plain top bar with just the logo, the footer at the end,
-/// and on a phone the bottom bar (home, collection, wishlist, cart).
+/// and on a phone the bottom bar (home, collection, favorites, account).
 class SitePage extends StatefulWidget {
   const SitePage({
     super.key,
@@ -177,28 +177,31 @@ class _NavBar extends StatelessWidget {
         ],
       ),
       actions: [
-        // The wishlist is always at the top right; on the wide site the cart
-        // follows and the account comes last.
+        // The cart is always at the top right. On the wide site the wishlist
+        // sits beside it and the account comes last; in the app the wishlist
+        // lives in the bottom bar.
+        if (wide) ...[
+          _IconButton(
+            icon: Icons.favorite_border,
+            activeIcon: Icons.favorite,
+            label: 'Wishlist',
+            current: route == Routes.wishlist,
+            count: wishlist,
+            countOf: () => wishlist.count,
+            onTap: () => goTo(context, Routes.wishlist),
+          ),
+          const SizedBox(width: 12),
+        ],
         _IconButton(
-          icon: Icons.favorite_border,
-          activeIcon: Icons.favorite,
-          label: 'Wishlist',
-          current: route == Routes.wishlist,
-          count: wishlist,
-          countOf: () => wishlist.count,
-          onTap: () => goTo(context, Routes.wishlist),
+          icon: Icons.shopping_cart_outlined,
+          activeIcon: Icons.shopping_cart,
+          label: 'Cart',
+          current: route == Routes.cart,
+          count: bag,
+          countOf: () => bag.count,
+          onTap: () => goTo(context, Routes.cart),
         ),
         if (wide) ...[
-          const SizedBox(width: 12),
-          _IconButton(
-            icon: Icons.shopping_cart_outlined,
-            activeIcon: Icons.shopping_cart,
-            label: 'Cart',
-            current: route == Routes.cart,
-            count: bag,
-            countOf: () => bag.count,
-            onTap: () => goTo(context, Routes.cart),
-          ),
           const SizedBox(width: 12),
           _AccountButton(onTap: () => showAccountSheet(context)),
         ],
@@ -312,15 +315,12 @@ class _IconButton extends StatelessWidget {
       onTap: onTap,
       semanticLabel: 'Open $label',
       builder: (_, hover) {
-        final dark = hover || current; // black button, white icon
+        // No box: just the icon, which fills in on hover and on its own page.
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           width: 46,
           height: 42,
-          decoration: BoxDecoration(
-            color: dark ? kBlack : kWhite,
-            border: Border.all(color: kBlack),
-          ),
+          color: hover ? kSoft : Colors.transparent,
           child: ListenableBuilder(
             listenable: count,
             builder: (context, _) => Stack(
@@ -329,13 +329,13 @@ class _IconButton extends StatelessWidget {
               children: [
                 Icon(
                   current ? activeIcon : icon,
-                  size: 22,
-                  color: dark ? kWhite : kBlack,
+                  size: 24,
+                  color: kBlack,
                 ),
                 Positioned(
-                  top: -8,
-                  right: -8,
-                  child: _Count(countOf(), onDark: dark, show: countOf() > 0),
+                  top: 2,
+                  right: 2,
+                  child: _Count(countOf(), onDark: false, show: countOf() > 0),
                 ),
               ],
             ),
@@ -389,8 +389,8 @@ class _Count extends StatelessWidget {
 
 // ───────── Bottom bar (phone) ─────────
 
-/// The app's tab bar: Home, Collection, Cart and Account (the wishlist is the
-/// heart at the top right).
+/// The app's tab bar: Home, Collection, Favorites and Account (the cart is at
+/// the top right).
 class _BottomNav extends StatelessWidget {
   const _BottomNav({required this.route});
 
@@ -426,12 +426,12 @@ class _BottomNav extends StatelessWidget {
                   onTap: () => goTo(context, Routes.collection),
                 ),
                 _Tab(
-                  label: 'Cart',
-                  icon: Icons.shopping_cart_outlined,
-                  activeIcon: Icons.shopping_cart,
-                  current: route == Routes.cart,
-                  count: bag.count,
-                  onTap: () => goTo(context, Routes.cart),
+                  label: 'Favorites',
+                  icon: Icons.favorite_border,
+                  activeIcon: Icons.favorite,
+                  current: route == Routes.wishlist,
+                  count: wishlist.count,
+                  onTap: () => goTo(context, Routes.wishlist),
                 ),
                 _Tab(
                   label: auth.signedIn ? 'Account' : 'Sign in',
